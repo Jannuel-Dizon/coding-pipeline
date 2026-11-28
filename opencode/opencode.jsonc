@@ -27,8 +27,8 @@
     "ask": {
       "mode": "primary",
       "description": "Casual Q&A, outside the pipeline. No handoff doc, no template, no tier. For quick questions not worth a planning session.",
-      // "model": "opencode-go/glm-5.3-flash-free",
-      "model": "opencode/glm-5.3-flash-free#low",
+      // "model": "opencode-go/deepseek-v4.1-flash-free",
+      "model": "opencode/deepseek-v4.1-flash-free#low",
       "request": {
         "body": {
           "temperature": 0.3
@@ -76,8 +76,8 @@
     "design": {
       "mode": "primary",
       "description": "Stage 1. Designs a slice with you. Reads project shape, never implementation bodies. Writes to handoff/1-plan/.",
-      // "model": "opencode-go/glm-5.3-flash-free",
-      "model": "opencode/glm-5.3-flash-free#high",
+      // "model": "opencode-go/deepseek-v4.1-flash-free",
+      "model": "opencode/deepseek-v4.1-flash-free#high",
       "request": {
         "body": {
           "temperature": 0.3
@@ -125,8 +125,8 @@
     "arch": {
       "mode": "primary",
       "description": "Stage 2. Verifies a plan against the real codebase, assigns a build tier, writes a spec to handoff/2-spec/. Never edits source.",
-      // "model": "opencode-go/glm-5.3-flash-free",
-      "model": "opencode/glm-5.3-flash-free#max",
+      // "model": "opencode-go/deepseek-v4.1-flash-free",
+      "model": "opencode/deepseek-v4.1-flash-free#max",
       "request": {
         "body": {
           "temperature": 0.2
@@ -169,8 +169,8 @@
     "build": {
       "mode": "primary",
       "description": "Stage 3, tier T1 (routine). Implements a T1 spec. Cheap model, mechanical work only.",
-      // "model": "opencode-go/glm-5.3-flash-free",
-      "model": "opencode/glm-5.3-flash-free#low",
+      // "model": "opencode-go/deepseek-v4.1-flash-free",
+      "model": "opencode/deepseek-v4.1-flash-free#low",
       "request": {
         "body": {
           "temperature": 0.1
@@ -200,8 +200,8 @@
     "build-hard": {
       "mode": "primary",
       "description": "Stage 3, tier T2 (hard). Implements a T2 spec. Non-obvious logic spanning modules.",
-      // "model": "opencode-go/glm-5.3-flash-free",
-      "model": "opencode/glm-5.3-flash-free#high",
+      // "model": "opencode-go/deepseek-v4.1-flash-free",
+      "model": "opencode/deepseek-v4.1-flash-free#high",
       "request": {
         "body": {
           "temperature": 0.1
@@ -231,8 +231,8 @@
     "build-critical": {
       "mode": "primary",
       "description": "Stage 3, tier T3 (critical). Safety- or security-critical code only. Narrow scope, per-edit approval, adversarial pass required.",
-      // "model": "opencode-go/glm-5.3-flash-free",
-      "model": "opencode/glm-5.3-flash-free#max",
+      // "model": "opencode-go/deepseek-v4.1-flash-free",
+      "model": "opencode/deepseek-v4.1-flash-free#max",
       "request": {
         "body": {
           "temperature": 0.1
@@ -277,7 +277,7 @@
       "mode": "subagent",
       "description": "Read-only lookup. Answers one specific question about the codebase in prose. Returns findings and file:line references, never file dumps.",
       // "model": "opencode-go/longcat-2.5-preview-free",
-      "model": "opencode/glm-5.3-flash-free",
+      "model": "opencode/deepseek-v4.1-flash-free",
       "request": {
         "body": {
           "temperature": 0.1

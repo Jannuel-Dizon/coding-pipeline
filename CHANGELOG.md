@@ -49,6 +49,24 @@ changes), and the Claude `/build` skill stops suggesting models per tier.
 - **Provenance caveat:** graphify's cluster-only rewrite preserves unknown
   edge fields, so `_map_relinked` survives into `graphify-out/graph.json`
   (verified on a 5-scope project: 538 relinked links after the fix above).
+- **`/map` warns about merged-node normalization; shared rules teach agents
+  how to use the graph.** graphify folds `Foo`/`_Foo`-type spellings into one
+  node, so a call is credited to both spellings at once. Step 4's relink now
+  also scans each scope's sources for definition pairs that fold together
+  (exact for Python via `ast`, best-effort regex for C/C++/Java/TS; scan is
+  source-only — the merged graph no longer holds both spellings) and the
+  summary JSON gains `collisions: {<scope>: {count, up to 3 examples}}`
+  (scan failure surfaces as `collisions_error`; it never fails the relink;
+  1/1/8/1 on the 5-scope fixture). MAP.md stamps one
+  `merged-node normalization:` line under its existing 12-line cap. The
+  shared rules (`shared/AGENTS.md`, read by both tools in every session) gain
+  a short "Using a project's graphify graph" section: prefer
+  `graphify explain "<full-id>" --all` and `graphify affected`, don't use
+  `query`/`path` for call questions, a C/C++ missing edge is not proof of no
+  call (grep-confirm; mark graph-only claims ⚠), full node ids only, never
+  read `graph.json` into context, plus an embedded `python3 -I -` label→id
+  lookup (case-insensitive exact / underscore-folded / substring tiers;
+  prints id, repo, file:line, degree; orphan stubs marked and sorted last).
 
 ## 2.1.0
 

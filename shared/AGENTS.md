@@ -206,6 +206,76 @@ Tabbing out of a live one.
 
 ---
 
+## Using a project's graphify graph
+
+A project with a graphify graph (`.graphify-scopes/merged/graph.json` after a
+`/map` run) is queried, not read:
+
+- Prefer `graphify explain "<full-id>" --all` for callers/callees and
+  `graphify affected` for reachability; both are cheap and correct.
+- Do not answer call questions with `graphify query` (keyword noise across
+  all scopes) or `graphify path` (shortest hop over any edge type — that is
+  not a call chain).
+- In C/C++ a missing edge is not proof of no call: calls on temporaries are
+  recorded as constructor-only, and calls through members declared in
+  headers can be missing. Confirm with grep before a spec or report relies
+  on the absence, and mark graph-only claims ⚠ (Rule 2).
+- If the MAP stamp shows `merged-node normalization`, two same-class
+  spellings (e.g. `_Foo`/`Foo`) share ONE node — a call to either spelling
+  is credited to both; grep tells them apart.
+- Always use full node ids (short names collide across scopes), and never
+  read `graph.json` into context — use the commands and the lookup below.
+
+Find a node id from a code symbol (case-insensitive: `=` exact, `-`
+underscore-folded, `~` substring; orphan stubs last, ≤ 40 rows):
+
+```bash
+python3 -I - <<'PY' '<label1>' '<label2>'   # replace with the labels to look up
+import collections, glob, json, sys
+ps = sorted(glob.glob('.graphify-scopes/merged/graph.json') +
+            glob.glob('graphify-out/graph.json'))
+if not ps:
+    raise SystemExit('no graph here - run /map first')
+g = json.load(open(ps[0]))
+deg = collections.Counter()
+for l in g.get('links') or []:
+    deg[l.get('source')] += 1
+    deg[l.get('target')] += 1
+rows = []
+for n in g.get('nodes') or []:
+    lb = str(n.get('label') or '')
+    t = lb.lower()
+    u = t.replace('_', '')
+    for q in sys.argv[1:]:
+        qq = q.lower()
+        if t == qq:
+            hit = '='
+        elif u == qq.replace('_', ''):
+            hit = '-'
+        elif qq in t:
+            hit = '~'
+        else:
+            continue
+        orph = bool(n.get('repo')) and not n.get('source_file') \
+            and not deg.get(n['id'])
+        rows.append((orph, {'=': 0, '-': 1, '~': 2}[hit],
+                     -deg.get(n['id'], 0), lb.lower(), hit, n))
+        break
+rows.sort(key=lambda r: r[:4] + (r[5]['id'],))
+for orph, _, _, _, hit, n in rows[:40]:
+    sf = n.get('source_file') or '-'
+    loc = str(n.get('source_location') or '').lstrip('L') or '-'
+    print('%s %-28s %-28s %s:%s deg=%d%s' % (
+        hit, str(n.get('label'))[:28], n.get('repo') or '-', sf, loc,
+        deg.get(n['id'], 0), ', [orphan-stub]' if orph else ''))
+    print('   ' + n['id'])
+if not rows:
+    print('no label matches; labels look like ._Save() or Credential_Load()')
+PY
+```
+
+---
+
 ## Document headers
 
 Every handoff document starts with this block:

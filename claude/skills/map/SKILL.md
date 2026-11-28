@@ -122,7 +122,7 @@ Knowledge graph refresh (Graphify — scoped):
 
      ```
 python3 - <<'PY'
-import json, os, sys
+import json, os, re, sys
 
 def main():
     dry = '--dry' in sys.argv
@@ -270,12 +270,144 @@ def main():
                     he[f] = [x for x in he[f] if x not in orph_set]
         changed = True
 
-    print(json.dumps({
+    # merged-node normalization scan: graphify strips leading '_' and
+    # lowercases definition names, so two spellings sharing (file
+    # basename, class, normalized name) are ONE node and a call may be
+    # credited to the wrong spelling. Source scan only (never the
+    # graph). Python via ast is exact; C/C++/Java/TS regex parse is
+    # best-effort (comments stripped, '#' lines ignored, false
+    # negatives possible). Any scan failure surfaces as
+    # collisions_error and never fails the relink.
+    EXTS = {'.c', '.cc', '.cpp', '.cxx', '.h', '.hh', '.hpp', '.hxx',
+            '.java', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.py'}
+    SKIPD = {'.git', 'node_modules', 'build', 'target', 'dist', 'venv',
+             '.venv', '__pycache__'}
+    KWN = {'if', 'for', 'while', 'switch', 'return', 'catch', 'else',
+           'do', 'new', 'delete', 'sizeof', 'typeof', 'function',
+           'await', 'try', 'in', 'of'}
+
+    def norm(nm):
+        return (nm[1:] if nm.startswith('_') else nm).lower()
+
+    def py_defs(path):
+        out = []
+        try:
+            import ast
+            t = ast.parse(open(path, encoding='utf-8',
+                               errors='replace').read())
+        except Exception:
+            return out
+        def walk(nd, cls):
+            for ch in ast.iter_child_nodes(nd):
+                if isinstance(ch, (ast.FunctionDef,
+                                   ast.AsyncFunctionDef)):
+                    out.append((cls or '@free', ch.name))
+                    walk(ch, ch.name)
+                elif isinstance(ch, ast.ClassDef):
+                    walk(ch, ch.name)
+                else:
+                    walk(ch, cls)
+        walk(t, None)
+        return out
+
+    def head_clean(head):
+        if not (0 < len(head) < 1500):
+            return None
+        lines = []
+        for ln in head.splitlines():
+            lines.append(ln if ('"' in ln or "'" in ln)
+                         else ln.split('//')[0])
+        return ' '.join('\n'.join(lines).split())
+
+    def brace_defs(path):
+        try:
+            txt = open(path, encoding='utf-8', errors='replace').read()
+        except OSError:
+            return []
+        out, cls_cur = [], None
+        base = os.path.splitext(os.path.basename(path))[0]
+        for piece in txt.split('{'):
+            head = head_clean(piece.rsplit(';', 1)[-1].rsplit('}', 1)[-1].strip())
+            if head is None:
+                continue
+            m = re.search(r'\b(?:class|struct|interface|enum)\s+'
+                          r'([A-Za-z_]\w*)\s*(?:<[^()<>{};]*>)?'
+                          r'(?:\b(?:extends|implements)'
+                          r'\b[^()<>{};]*)?$', head)
+            if m:
+                cls_cur = m.group(1)
+                out.append((cls_cur, cls_cur))
+                continue
+            m = re.search(r'([A-Za-z_]\w*)\s*(?:<[^()<>{};]*>)?\s*'
+                          r'::~?\s*([A-Za-z_]\w*)\s*\([^()]*\)'
+                          r'\s*(?:const)?\s*$', head)
+            if m and m.group(2) not in KWN:
+                out.append((m.group(1), m.group(2)))
+                continue
+            m = re.search(r'([A-Za-z_]\w*)\s*\([^()]*\)\s*(?:const)?\s*$',
+                          head)
+            if m and m.group(1) not in KWN:
+                out.append((cls_cur or '@' + base, m.group(1)))
+                continue
+            m = re.search(r'(?:const|let|var)\s+([A-Za-z_]\w*)\s*='
+                          r'\s*[^=;]*=>\s*$', head)
+            if m:
+                out.append((cls_cur or '@' + base, m.group(1)))
+        return out
+
+    def scan(root):
+        slots = {}
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames
+                           if not d.startswith('.') and d not in SKIPD]
+            for fn in filenames:
+                ext = os.path.splitext(fn)[1].lower()
+                if ext not in EXTS:
+                    continue
+                p = os.path.join(dirpath, fn)
+                try:
+                    if os.path.getsize(p) > 512 * 1024:
+                        continue
+                except OSError:
+                    continue
+                base = os.path.splitext(os.path.basename(p))[0]
+                for grp, nm in (py_defs(p) if ext == '.py'
+                                else brace_defs(p)):
+                    if nm in KWN or len(nm) < 2 or nm.startswith('~') \
+                            or nm.startswith('operator'):
+                        continue
+                    slots.setdefault((base, grp), {}).setdefault(
+                        norm(nm), set()).add(nm)
+        pairs = []
+        for slot in sorted(slots):
+            for k in sorted(slots[slot]):
+                if len(slots[slot][k]) > 1:
+                    pairs.append('%s %s: %s' % (
+                        slot[0], slot[1],
+                        '/'.join(sorted(slots[slot][k]))))
+        return pairs
+
+    coll = {}
+    cerr = None
+    try:
+        for name, rootp in scopes:
+            pairs = scan(rootp)
+            if pairs:
+                coll[name] = {'count': len(pairs), 'examples': pairs[:3]}
+    except Exception as exc:
+        coll = {}
+        cerr = type(exc).__name__ + ': ' + str(exc)[:300]
+
+    summary = {
         'repaired': rep, 'unresolved': unres, 'anomalies': anom,
         'stubs_relinked': srel, 'stubs_deferred': sdef,
         'orphans_removed': len(orph),
         'calls_dropped': drop, 'calls_kept': kept,
-    }, ensure_ascii=False))
+        'collisions': coll,
+    }
+    if cerr:
+        summary['collisions_error'] = cerr
+    print(json.dumps(summary, ensure_ascii=False))
     if changed and not dry:
         tmp = gp + '.tmp'
         with open(tmp, 'w') as fh:
@@ -293,7 +425,11 @@ PY
 
      Stdout is one line of JSON — the only graph content this stage ever
      reads. Stamp it into the `Graph scopes` block (rules in the Stamps
-     bullet). Any non-zero exit means the merged graph stays unrepaired on
+     bullet); its `collisions` entries list, per scope, definition-name
+     pairs graphify normalizes into one node (leading `_` stripped,
+     lowercase; up to 3 examples; detected on source, never on the
+     graph, whose merge has already destroyed the second spelling).
+     Any non-zero exit means the merged graph stays unrepaired on
      purpose: append `; relink failed (<first stderr line>)` to the `Graph:`
      stamp and continue to step 5 on it. No retry, no fallback — the map
      never fails because of this step. A single scope or `unscoped` prints
@@ -318,7 +454,9 @@ PY
      `rebuild failed (cluster-only: …)`; do not retry further.
   6. Read `graphify-out/GRAPH_REPORT.md` only when step 5 succeeded in this
      run (god nodes, communities, surprises). NEVER read `graph.json`
-     wholesale. `graphify query|explain|god-nodes` are cheap targeted reads.
+     wholesale. `graphify query|explain|god-nodes` are cheap targeted
+     reads; full node ids resolve with the label-lookup snippet in the
+     shared rules (case-insensitive, orphan stubs marked).
   Unscoped mode is the same pipeline with the implicit scope `unscoped`
   (root `.`), feeding `.graphify-scopes/unscoped/graphify-out/` — not a
   root extract that folds into the merged graph.
@@ -336,8 +474,13 @@ PY
   otherwise put the pair once on the calls-dropped line), the `invisible
   under …` lines, rejected paths, overlap warnings, and one extra line when
   the relink summary shows any: `cross-scope calls dropped: <importing
-  scope>: <scope pair>=<n>, … (kept <K>)`. Root text may shorten (`…`) to
-  fit the cap; counts never disappear.
+  scope>: <scope pair>=<n>, … (kept <K>)`, plus one line when the relink
+  summary's `collisions` has entries: `merged-node normalization:
+  <scope> <n> pair(s) (<a>/<b>, <c>/<d>)` — definition spellings
+  graphify folds into one node (leading `_` stripped, lowercase; per
+  scope up to 3 examples, all scopes on one line; exact for Python,
+  best-effort regex for C/C++/Java/TS, so under-counting is possible).
+  Root text may shorten (`…`) to fit the cap; counts never disappear.
 - Never: `graphify update` (any path); `graphify extract .` outside the
   `unscoped` scope; `cluster-only` without `--graph`; `--force`; an
   env-prefixed graphify command (an env prefix may not match the shell
