@@ -6,14 +6,14 @@ stop between stages. The record lives in the project, not in either tool, so
 you can run Claude Code until its weekly limit runs out, then carry on in
 OpenCode on free models from the same files.
 
-Version **2.0.0** (see `VERSION`; `CHANGELOG.md` has the migration notes).
+Version **2.3.0** (see `VERSION`; `CHANGELOG.md` has the migration notes).
 
 ## One record, two tools
 
 Every project gets this layout, written by `/init` from either tool:
 
 ```
-.handoff/        plan / spec / report documents, templates, MAP.md   (shared)
+.handoff/        plan / spec / report documents, templates, MAP.md, misc/<class>/   (shared)
 .workitems/      work item index; TRACKING.md says whether tickets are tracked (shared)
 .opencode/       opencode.jsonc — per-project OpenCode overrides      (OpenCode)
 .claude/         settings.json — per-project Claude Code settings     (Claude Code)
@@ -26,7 +26,7 @@ AGENTS.md        project facts, T3 floor (shared)    CLAUDE.md  → imports AGEN
 | 2 spec | `/arch <stem>` | `/spec <slice \| ticket \| plan stem>` in plan mode | `.handoff/2-spec/<stem>.spec.md` |
 | 3 build | `/build <stem>` on the tier's agent | `/build <stem>` on the tier's model | `.handoff/3-report/<stem>.report.md` |
 | late report | `/handoff <stem>` | `/handoff <stem>` | same |
-| helpers | `/ask` `/status` `/tickets` `/map` `/init` | `/ask` `/progress` `/tickets` `/map` `/init` | — |
+| helpers | `/ask` `/status` `/tickets` `/map` `/init` `/work-summary` | `/ask` `/progress` `/tickets` `/map` `/init` `/work-summary` | — (`/work-summary` → `.handoff/misc/work-summary/`) |
 
 In Claude Code only `/spec` writes the spec (explore + plan mode, written after
 you approve the plan) and only the build session writes the report. A hook
@@ -96,6 +96,9 @@ Both setup scripts are run from the clone (`./scripts/…`) or by full path.
 | | `./scripts/init-project.sh --dry-run [project-dir]` | Print what would be created or flagged; change nothing |
 | | `./scripts/init-project.sh --migrate [project-dir]` | Move a pre-2.0 layout into place (uses `git mv` for tracked paths) |
 | | `./scripts/init-project.sh --help` | Print the script's header usage notes |
+| `job-link.sh` | `./scripts/job-link.sh [--dry-run] [--name N] [project-dir]` | Wire one project into `job/` (see "Job directory"). Never overwrites; flags name collisions. Run by `/work-summary` |
+| `job-sync.sh` | `./scripts/job-sync.sh [--dry-run]` | One-way, additive copy of `job/` into your Google Drive folder (see "Job directory") |
+| `lean-check.py` | `./scripts/lean-check.py [--timeout N] <file.lean>` | The `lean-checker` subagent's only command; also runnable by hand |
 
 `init-project.sh` output legend: `+` created, `=` kept, `>` moved, `!` needs a
 human look.
@@ -112,6 +115,7 @@ human look.
 | `build-critical` | 3 · T3 | Claude Opus 5 | Yes, per-edit approval |
 | `explore` | subagent | DeepSeek V4 Flash | No — read-only |
 | `ask` | outside the pipeline | DeepSeek V4 Flash **(free)** | No — read-only |
+| `lean-checker` | subagent | OpenCode: DeepSeek V4.1 Flash `#max` · Claude Code: Haiku, high effort | No source — writes only `.handoff/misc/lean-checker/` |
 
 **Why the stage-1 agent is called `design`, not `plan`.** `plan` is a
 reserved agent name in OpenCode and carries a built-in read-only mode
@@ -150,6 +154,72 @@ deliberately do **not** default to the free tier, because they do handle real
 source, and on proprietary code the zero-retention guarantee of the paid tier
 is usually worth the extra fraction of a cent per slice. Decide this per
 project, not by leaving the default unexamined.
+
+## Failing tests are findings (Rule 9)
+
+Tests are written from the spec's behaviour and are not bent to pass. A failing
+test is reported in the report's failing-tests table (expected, actual, reading
+of the cause, ⚠ if unproven); agents may not weaken an assertion, skip a test,
+or edit code just to turn it green. Failing tests do not by themselves lower a
+report's `Status`.
+
+## `.handoff/misc/` (Rule 10)
+
+Everything that is not a plan, spec or report goes in `.handoff/misc/<class>/`
+(`tests`, `lean-checker`, `work-summary`, `reviews`, ...). Agents may create a
+`<class>` directory themselves; nothing else may be added to `.handoff/`. In
+Claude Code the handoff hook enforces this deterministically (it blocks a Write
+anywhere else under `.handoff/`, nested stage directories, loose files in
+`misc/`, and non-kebab-case class names). In OpenCode the writing agents are
+allowed `.handoff/misc/**` and the rule is carried by the shared rules file.
+`init-project.sh` creates `misc/`; re-run it in an existing project to add it.
+
+## Job directory and `/work-summary`
+
+`/work-summary` (either tool) writes `summary.md` and `status.md` for the
+project you are in: source material for a resume, portfolio and freelance
+applications. It asks once whether the project is `public`, `redacted` or
+`private` (it may be employer or client work), cites every claim to a report or
+commit, marks inference ⚠, and leaves `TODO(human)` for anything the repo cannot
+know (your role, results, metrics). It never invents them.
+
+```
+coding-pipeline/job/              contents git-ignored; the directory itself is tracked
+  Resume/  Portfolio/             you edit these by hand, locally
+  Projects/<project>/             REAL files: summary.md, status.md
+<project>/.handoff/misc/work-summary  ->  coding-pipeline/job/Projects/<project>
+```
+
+The link points from the project *into* `job/` because Google Drive for desktop
+does not follow symlinks. `scripts/job-link.sh` makes it (collision-safe, never
+overwrites). **All writes are local; Drive is a read-only mirror** so the Claude
+app (including on your phone) can read it. `scripts/job-sync.sh` copies `job/`
+one way and additively into a folder in *My Drive* — set
+`PIPELINE_JOB_DRIVE` or put the path on one line in
+`~/.config/pipeline/job-drive`, e.g.
+`~/Library/CloudStorage/GoogleDrive-<account>/My Drive/Job Directory`. It never
+deletes from Drive and does not copy the `.project-path` marker. `/work-summary`
+runs it at the end; until it is configured it says `not configured`.
+
+## `lean-checker` and Lean
+
+A narrow subagent, not a general reviewer. It proves or refutes **one** property
+of a small pure function over fixed-width **unsigned** integers (packing,
+length/offset/index maths, masks, shifts, truncating casts) by modelling it in
+Lean 4 and using `bv_decide`; otherwise it answers `OUT OF SCOPE` (signed or
+floating-point maths, pointers, loops, concurrency, state machines, 32-bit-plus
+multiplication). `arch`/`/spec`, `build-hard` and `build-critical` may call it for
+new, untested logic of that kind. Its verdict is a claim about a hand-written
+*model*, never the C — the model-vs-code gap is always stated.
+
+`scripts/lean-check.py` is the only command it runs, and enforces the honesty
+rules mechanically: no `sorry`/`axiom`/`native_decide`/macros, imports limited to
+`Init`/`Std`/`Lean` (no Mathlib), a `#print axioms` after every theorem, and a
+per-theorem verdict (`proved`, `counterexample`, `unproved`, `unsound`,
+`incomplete`). Install Lean once per device (not done by `install-global.sh`):
+`curl -sSfL https://elan.lean-lang.org/elan-init.sh -o elan-init.sh`, read it,
+then `sh elan-init.sh -y --no-modify-path --default-toolchain stable`. The
+script finds `~/.elan/bin/lean` itself; the toolchain is about 3 GB.
 
 ## Two design choices worth understanding
 

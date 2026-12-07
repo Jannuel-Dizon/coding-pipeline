@@ -5,6 +5,48 @@ process — prompts, commands, templates) or needs a manual look at each
 project's filled `opencode.jsonc` / `AGENTS.md` (structural — new agents,
 changed defaults, changed permission shape).
 
+## 2.3.0
+
+**Structural — manual step required per project and per device.** New rules, a
+new subagent, a new command and skill, and a new top-level `job/` directory.
+
+- **Rule 9 — a failing test is a finding, not a defect to hide.** Tests are
+  written from the spec and are not made to pass: no weakened assertions,
+  skips, stubs, or code edited just to go green. Reports gain a failing-tests
+  table (§2). Failing tests do not by themselves lower `Status`. The three
+  build prompts carry the clause.
+- **Rule 10 — `.handoff/misc/<class>/`.** Every record that is not a plan, spec
+  or report goes in a class directory under `misc/`, which agents may create
+  themselves. `check-handoff-write.py` now also blocks any Write under
+  `.handoff/` outside the three stage directories, `MAP.md`, the templates and
+  `misc/<class>/...` (kebab-case class, nothing loose in `misc/`, stage
+  directories stay flat). `init-project.sh` creates `misc/`.
+  **Per project:** re-run `init-project.sh`; if a project has its own
+  `.opencode/opencode.jsonc` agent permissions, add
+  `{ "action": "edit", "resource": ".handoff/misc/**", "effect": "allow" }` to
+  its writing agents.
+- **`/work-summary`** (Claude skill, OpenCode command) writes `summary.md` and
+  `status.md` to `.handoff/misc/work-summary/`, which links into `job/Projects/<p>/`
+  (real files live in `job/`, because Drive for desktop does not follow
+  symlinks). It asks for a disclosure level first and never invents role,
+  client or metrics. `job/` contents are git-ignored.
+  `scripts/job-link.sh` wires a project; `scripts/job-sync.sh` is a one-way,
+  additive copy into a My Drive folder (configure `PIPELINE_JOB_DRIVE` or
+  `~/.config/pipeline/job-drive`).
+- **`lean-checker` subagent** (both tools; Claude: Haiku, high effort;
+  OpenCode: DeepSeek V4.1 Flash `#max`). Narrow on purpose: one property of a
+  small unsigned fixed-width function, modelled in Lean 4 with `bv_decide`.
+  `scripts/lean-check.py` is its only command and enforces the honesty rules
+  (no `sorry`/axioms/`native_decide`/macros, no Mathlib, audited axioms,
+  per-theorem verdicts). `arch`/`/spec`, `build-hard` and `build-critical` may
+  call it. `build-explore-agent.sh` now renders both Claude agent files.
+  **Per device:** re-run `scripts/install-global.sh` (links the `work-summary`
+  skill and the `lean-checker` agent, merges the `lean-check.py` allow rule into
+  `~/.claude/settings.json` with a backup). Lean itself is a manual install
+  (elan, core Lean only, no Mathlib; ~3 GB).
+- `pipeline-ctx.sh` gains `gitlog` and `gitspan`. Shared rules and skills now
+  say "Rules 1–10".
+
 ## 2.2.0
 
 **Structural — manual step required per project.** `/map` gains a cross-scope
