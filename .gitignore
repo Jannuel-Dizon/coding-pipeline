@@ -1,3 +1,8 @@
 graphify-out/
 .DS_Store
 __pycache__
+
+# job/ is personal (resume, portfolio, per-project summaries): the directory is
+# tracked so it exists after a clone, its contents never are.
+job/*
+!job/.gitkeep

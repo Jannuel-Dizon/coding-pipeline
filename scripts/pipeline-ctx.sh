@@ -12,6 +12,7 @@
 #
 # topics:  date | version | plans [n] | specs [n] | reports [n]
 #          tracking | workitems | gitstate | diffstat | head
+#          gitlog [n] | gitspan
 
 set -u
 
@@ -41,6 +42,16 @@ case "$topic" in
   gitstate)  git status --porcelain 2>/dev/null || echo "(not a git repository)" ;;
   diffstat)  git diff --stat 2>/dev/null || echo "(not a git repository)" ;;
   head)      git rev-parse --short HEAD 2>/dev/null || echo "(no commits)" ;;
-  *)         echo "usage: pipeline-ctx.sh date|version|plans|specs|reports|tracking|workitems|gitstate|diffstat|head [n]" ;;
+  gitlog)    git log --no-merges --date=short --pretty='%h %ad %s' -n "$n" 2>/dev/null || echo "(not a git repository)" ;;
+  gitspan)
+    if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ -n "$(git rev-parse --short HEAD 2>/dev/null)" ]; then
+      echo "commits: $(git rev-list --count HEAD)"
+      echo "first:   $(git log --reverse --date=short --pretty='%ad' | head -n1)"
+      echo "last:    $(git log -1 --date=short --pretty='%ad')"
+      echo "authors: $(git shortlog -sn --no-merges HEAD | wc -l | tr -d ' ')"
+    else
+      echo "(no git history)"
+    fi ;;
+  *)         echo "usage: pipeline-ctx.sh date|version|plans|specs|reports|tracking|workitems|gitstate|diffstat|head|gitlog|gitspan [n]" ;;
 esac
 exit 0
