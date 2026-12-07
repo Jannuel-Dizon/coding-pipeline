@@ -6,7 +6,7 @@ stop between stages. The record lives in the project, not in either tool, so
 you can run Claude Code until its weekly limit runs out, then carry on in
 OpenCode on free models from the same files.
 
-Version **2.3.0** (see `VERSION`; `CHANGELOG.md` has the migration notes).
+Version **2.3.1** (see `VERSION`; `CHANGELOG.md` has the migration notes).
 
 ## One record, two tools
 

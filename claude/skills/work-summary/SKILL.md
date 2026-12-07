@@ -41,11 +41,11 @@ Pipeline version (stamp in the first line of each file): !`~/.claude/pipeline/sc
 Commit: !`~/.claude/pipeline/scripts/pipeline-ctx.sh head`
 Git history span (verified from git):
 !`~/.claude/pipeline/scripts/pipeline-ctx.sh gitspan`
-Recent commits:
-!`~/.claude/pipeline/scripts/pipeline-ctx.sh gitlog 25`
-Reports (newest first): !`~/.claude/pipeline/scripts/pipeline-ctx.sh reports 25`
-Specs (maybe not built): !`~/.claude/pipeline/scripts/pipeline-ctx.sh specs 10`
-Plans: !`~/.claude/pipeline/scripts/pipeline-ctx.sh plans 5`
+Commits (all, newest first):
+!`~/.claude/pipeline/scripts/pipeline-ctx.sh gitlog 100000`
+Reports (newest first): !`~/.claude/pipeline/scripts/pipeline-ctx.sh reports 100000`
+Specs (maybe not built): !`~/.claude/pipeline/scripts/pipeline-ctx.sh specs 100000`
+Plans: !`~/.claude/pipeline/scripts/pipeline-ctx.sh plans 100000`
 Tracking: !`~/.claude/pipeline/scripts/pipeline-ctx.sh tracking`
 
 ## 1. The link
@@ -106,7 +106,7 @@ sections entirely.
 
 ### `summary.md` — what the project is and what you did (stable)
 
-Under ~150 lines; no padding.
+No length limit: include everything the record supports, without padding.
 
 ```
 # <Project> — work summary
@@ -122,8 +122,8 @@ Source: <short commit hash>, <n> reports read, git <first> → <last>, <n> commi
 ## Technical highlights            (hard problems, notable decisions, T3 / critical areas — what and why)
 ## Stack and tools
 ## Quality and verification        (what was verified; what needs a real environment; failing tests the process surfaced)
-## Resume bullet candidates        (4–8; action + scope + outcome; only supported claims; ⚠ where a metric is missing)
-## Portfolio blurb                 (~100 words, plain, no hype)
+## Resume bullet candidates        (as many as the record supports; action + scope + outcome; only supported claims; ⚠ where a metric is missing)
+## Portfolio blurb                 (plain, no hype)
 ## Open questions for the human    (every TODO(human), collected)
 ```
 

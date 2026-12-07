@@ -33,14 +33,14 @@ Model (copy verbatim into `Model:`):
 Commit: !`git rev-parse --short HEAD 2>/dev/null || echo "(no commits)"`
 Git history span (verified from git):
 !`~/.config/opencode/pipeline/scripts/pipeline-ctx.sh gitspan`
-Recent commits:
-!`~/.config/opencode/pipeline/scripts/pipeline-ctx.sh gitlog 25`
+Commits (all, newest first):
+!`~/.config/opencode/pipeline/scripts/pipeline-ctx.sh gitlog 100000`
 Reports (newest first):
-!`ls -t .handoff/3-report/*.md 2>/dev/null | head -25`
+!`ls -t .handoff/3-report/*.md 2>/dev/null`
 Specs (maybe not built):
-!`ls -t .handoff/2-spec/*.md 2>/dev/null | head -10`
+!`ls -t .handoff/2-spec/*.md 2>/dev/null`
 Plans:
-!`ls -t .handoff/1-plan/*.md 2>/dev/null | head -5`
+!`ls -t .handoff/1-plan/*.md 2>/dev/null`
 Tracking:
 !`head -8 .workitems/TRACKING.md 2>/dev/null || echo "no .workitems/TRACKING.md"`
 
@@ -103,7 +103,7 @@ sections entirely.
 
 ### `summary.md` — what the project is and what you did (stable)
 
-Under ~150 lines; no padding.
+No length limit: include everything the record supports, without padding.
 
 ```
 # <Project> — work summary
@@ -119,8 +119,8 @@ Source: <short commit hash>, <n> reports read, git <first> → <last>, <n> commi
 ## Technical highlights            (hard problems, notable decisions, T3 / critical areas — what and why)
 ## Stack and tools
 ## Quality and verification        (what was verified; what needs a real environment; failing tests the process surfaced)
-## Resume bullet candidates        (4–8; action + scope + outcome; only supported claims; ⚠ where a metric is missing)
-## Portfolio blurb                 (~100 words, plain, no hype)
+## Resume bullet candidates        (as many as the record supports; action + scope + outcome; only supported claims; ⚠ where a metric is missing)
+## Portfolio blurb                 (plain, no hype)
 ## Open questions for the human    (every TODO(human), collected)
 ```
 

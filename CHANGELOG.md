@@ -5,6 +5,15 @@ process — prompts, commands, templates) or needs a manual look at each
 project's filled `opencode.jsonc` / `AGENTS.md` (structural — new agents,
 changed defaults, changed permission shape).
 
+## 2.3.1
+
+**Safe to pull** — prompt text only.
+
+- `/work-summary` has no length limits: the ~150-line cap on `summary.md`, the
+  4–8 resume bullet cap and the ~100-word blurb cap are gone.
+- It now lists every report, spec, plan and commit instead of the newest few,
+  so older work is not left out. A run on a long history costs more tokens.
+
 ## 2.3.0
 
 **Structural — manual step required per project and per device.** New rules, a
