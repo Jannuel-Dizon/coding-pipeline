@@ -39,7 +39,7 @@ next one.
 ## Two tools, one record
 
 The pipeline runs in OpenCode and in Claude Code. Both share one record —
-`.handoff/` (plans, specs, reports), `.workitems/`, and the repo's root
+`.handoff/` (plans, specs, reports, and `misc/` for everything else — Rule 10), `.workitems/`, and the repo's root
 `AGENTS.md` — so work begun in one tool can be finished in the other. Neither
 tool ever rewrites a document the other wrote.
 
@@ -203,6 +203,60 @@ session paid $0.24 for a single call after a 22-minute pause — more than a
 whole later slice cost end to end. If you need to ask something unrelated,
 finish the stage first, or open `ask` in a separate session rather than
 Tabbing out of a live one.
+
+---
+
+## Rule 9 — A failing test is a finding, not a defect to hide
+
+Tests you write encode what the spec says the code should do. Their job is to
+find out whether it does. Write them from the spec's stated behaviour — not
+from what the implementation happens to do, and not shaped so that they pass.
+
+A failing test is a valid, useful outcome. It is not a bad result and it is not
+a reason to keep working until it is green. Specifically, never:
+
+- weaken, loosen or delete an assertion, widen a tolerance, add a skip or
+  ignore marker, or stub out the failing path to make a test pass;
+- edit the implementation *for the sake of* turning a test green when the spec
+  does not call for that change;
+- loop on a failing test. One diagnosis, then report (Rule 2 still applies: a
+  fix you did not re-run is "not run").
+
+When a test fails, record it in the report's failing-tests table: test name,
+expected, actual, your reading of the cause — *code wrong*, *spec wrong* or
+*test wrong* — and mark the reading ⚠ unless you proved it. Fix the code only
+when the spec's intent is unambiguous and the fix is inside the slice's file
+list; otherwise stop and tell the human. If you can show that a test itself
+contradicts the spec, say so, and correct it with the reason written down —
+never silently.
+
+Failing tests do not by themselves lower a report's `Status:`. `Status` says
+whether the slice was built as specified; the table says what the tests found.
+Never omit a failure to keep the report looking clean.
+
+## Rule 10 — `.handoff/misc/` is where everything else goes
+
+`.handoff/` contains exactly: `1-plan/`, `2-spec/`, `3-report/`, `MAP.md`, the
+three templates, and `misc/`. Never add another top-level file or directory
+there.
+
+Every other generated record — test reports, `lean-checker` verdicts, reviews,
+audits, the project's work summary, scratch analysis — goes under
+`.handoff/misc/<class>/`. `<class>` is a short lowercase kebab-case name for the
+*kind* of record (`tests`, `lean-checker`, `work-summary`, `reviews`).
+
+- **Agents may create a `<class>` directory themselves.** That is the standing
+  permission this rule grants. Files never sit directly in `misc/`.
+- **List `misc/` first and reuse a class that already fits.** Do not create
+  `test/` beside `tests/`. Within a class, stay flat unless the class needs a
+  folder per stem (`lean-checker/<stem>/`).
+- **Name point-in-time files `YYYY-MM-DD-<slug>.md`** and never overwrite one.
+  A living file (the work summary's `status.md`) keeps a stable name and is
+  rewritten in place by the command that owns it.
+- **Start each file with one line:** `Written: <date> · Model: <id> · Pipeline: <version>`
+  — the same "injected, never self-reported" rule as stage headers.
+- **A `misc/` file never stands in for a stage document.** A slice's plan, spec
+  and report stay in their own directories.
 
 ---
 

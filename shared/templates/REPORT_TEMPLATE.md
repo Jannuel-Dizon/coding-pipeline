@@ -51,6 +51,15 @@ session.**
 
 If the check was not run, say so plainly here rather than implying it passed.
 
+**Failing tests (Rule 9).** A failing test is a finding, not a defect to hide.
+List every one — never omit a failure to keep the report clean, and never
+weaken or skip a test to remove a row from this table. Write "none" only if
+tests ran and all passed; write "tests not run" if they did not.
+
+| Test | Expected | Actual | Reading of the cause | Proven? |
+|---|---|---|---|---|
+| `<name>` | <what the spec says> | <what happened> | code wrong / spec wrong / test wrong | yes / ⚠ inferred |
+
 ## 3. Where the build diverged from the spec
 
 The most important section. For each divergence:

@@ -12,7 +12,7 @@ allowed-tools:
 ---
 
 You are running the **spec** stage in Claude Code: pipeline stages 1 and 2 in
-one pass. The shared rules (Rules 1–8, in `~/.claude/rules/pipeline.md`) and the
+one pass. The shared rules (Rules 1–10, in `~/.claude/rules/pipeline.md`) and the
 project's `AGENTS.md` apply unchanged. You write exactly one file — the spec —
 and never touch source.
 

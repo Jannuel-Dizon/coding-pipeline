@@ -9,9 +9,10 @@ allowed-tools:
   - Glob
   - Bash(~/.claude/pipeline/scripts/pipeline-ctx.sh *)
   - Edit(/.handoff/3-report/**)
+  - Edit(/.handoff/misc/**)
 ---
 
-You are running the **build** stage in Claude Code. The shared rules (Rules 1–8,
+You are running the **build** stage in Claude Code. The shared rules (Rules 1–10,
 in `~/.claude/rules/pipeline.md`) and the project's `AGENTS.md` apply unchanged.
 The spec may have been written by `/spec` here or by `arch` in OpenCode; either
 is a valid build instruction. A spec is optional: for a small change with no

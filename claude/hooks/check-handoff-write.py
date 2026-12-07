@@ -15,6 +15,12 @@ talked out of it. It blocks a Write into .handoff/{1-plan,2-spec,3-report}/ when
      template placeholder, disagrees with the filename on Stem/Stage, or has a
      Status/Tier value the stage does not allow.
 
+It also guards the *layout* of .handoff/ (Rule 10). A Write anywhere else under
+.handoff/ is blocked unless it is one of the known top-level files (MAP.md and
+the three templates) or lands in .handoff/misc/<class>/..., where <class> is a
+lowercase kebab-case name. That keeps stray directories and loose files out of
+the record: agents create <class> directories freely, nothing else.
+
 Anything else passes: other paths, other tools, Edit (a report's status line
 legitimately gets edited later), and any input this script cannot parse — it
 fails open, because a broken guard must never stop real work.
@@ -24,11 +30,15 @@ Exit 2 blocks the write and sends stderr back to Claude as the reason.
 
 import json
 import os
+import posixpath
 import re
 import sys
 
 DIRS = {"1-plan": "plan", "2-spec": "spec", "3-report": "report"}
 PATH_RE = re.compile(r"(?:^|/)\.handoff/(1-plan|2-spec|3-report)/([^/]+)$")
+HANDOFF_RE = re.compile(r"(?:^|/)\.handoff/(.+)$")
+TOP_FILES = {"MAP.md", "PLAN_TEMPLATE.md", "SPEC_TEMPLATE.md", "REPORT_TEMPLATE.md"}
+MISC_RE = re.compile(r"^misc/[a-z0-9]+(?:-[a-z0-9]+)*/[^/].*$")
 NAME_RE = re.compile(r"^(?P<stem>\d{4}-\d{2}-\d{2}-[A-Za-z0-9][A-Za-z0-9_-]*)\.(?P<kind>plan|spec|report)\.md$")
 HEADER_RE = re.compile(r"^\s*(Stem|Stage|Status|Tier|Pipeline|Model):[ \t]*(.*?)\s*$")
 REQUIRED = ("Stem", "Stage", "Status", "Tier", "Pipeline", "Model")
@@ -44,6 +54,32 @@ TIERS = {"T1", "T2", "T3"}
 def block(msg: str) -> None:
     print(f"handoff guard: {msg}", file=sys.stderr)
     sys.exit(2)
+
+
+def check_layout(rest: str) -> None:
+    """Block a write under .handoff/ that is not a stage document and not in a
+    known place. `rest` is the path after '.handoff/'."""
+    if rest in TOP_FILES or MISC_RE.match(rest):
+        return
+    first = rest.split("/", 1)[0]
+    if first in DIRS:
+        block(
+            f"'.handoff/{rest}' is nested inside .handoff/{first}/. Stage directories "
+            f"are flat: <stem>.{DIRS[first]}.md directly inside, no subdirectories. "
+            f"Anything that is not a {DIRS[first]} document belongs in .handoff/misc/<class>/."
+        )
+    if first == "misc":
+        block(
+            f"'.handoff/{rest}' is not valid. Files in misc/ live in a class directory: "
+            f".handoff/misc/<class>/<file>, with <class> lowercase kebab-case "
+            f"(e.g. tests, lean-checker, work-summary). Nothing sits directly in misc/."
+        )
+    block(
+        f"'.handoff/{rest}' is not a permitted location. .handoff/ holds 1-plan/, "
+        f"2-spec/, 3-report/, MAP.md, the templates, and misc/<class>/. Put any other "
+        f"generated record in .handoff/misc/<class>/ — you may create the <class> "
+        f"directory (Rule 10)."
+    )
 
 
 def read_header(content: str) -> dict:
@@ -65,8 +101,14 @@ def main() -> int:
 
     tool_input = data.get("tool_input") or {}
     path = str(tool_input.get("file_path") or "").replace("\\", "/")
+    if not path:
+        return 0
+    path = posixpath.normpath(path)
     m = PATH_RE.search(path)
     if not m:
+        h = HANDOFF_RE.search(path)
+        if h:
+            check_layout(h.group(1))
         return 0
 
     folder, name = m.groups()

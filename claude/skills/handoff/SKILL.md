@@ -9,6 +9,7 @@ allowed-tools:
   - Glob
   - Bash(~/.claude/pipeline/scripts/pipeline-ctx.sh *)
   - Edit(/.handoff/3-report/**)
+  - Edit(/.handoff/misc/**)
 ---
 
 You MUST first confirm that **this session did the build** for the stem below.

@@ -13,7 +13,7 @@ Keep it the single source of project facts for both tools.
 
 | Path | What | Used by |
 |---|---|---|
-| `.handoff/` | plans, specs, reports — the shared record | both tools |
+| `.handoff/` | plans, specs, reports (+ `misc/<class>/` for everything else) — the shared record | both tools |
 | `.workitems/` | ingested tickets; `TRACKING.md` says whether any exist | both tools |
 | `.opencode/` | OpenCode project overrides (models, permissions) | OpenCode |
 | `.claude/` | Claude Code project settings | Claude Code |

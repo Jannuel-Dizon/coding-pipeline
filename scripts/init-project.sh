@@ -6,7 +6,7 @@
 # model decides what gets created.
 #
 #   <project>/
-#     .handoff/{1-plan,2-spec,3-report}/   the shared record; templates symlinked
+#     .handoff/{1-plan,2-spec,3-report,misc}/   the shared record; templates symlinked
 #     .workitems/TRACKING.md               says whether tickets are tracked
 #     .opencode/opencode.jsonc             OpenCode project overrides (all commented)
 #     .claude/settings.json                Claude Code project permissions
@@ -114,7 +114,7 @@ ensure_dir() {  # <rel>
 if [ "$SKIP_HANDOFF" = 1 ]; then
   skip_note ".handoff/"
 else
-for d in 1-plan 2-spec 3-report; do
+for d in 1-plan 2-spec 3-report misc; do
   ensure_dir ".handoff/$d"
   if [ "$DRY" != 1 ] && [ -z "$(ls -A "$PROJECT/.handoff/$d" 2>/dev/null)" ]; then
     : > "$PROJECT/.handoff/$d/.gitkeep"

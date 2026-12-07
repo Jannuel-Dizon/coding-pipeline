@@ -46,6 +46,17 @@ needing T3 review later.
 
 Stopping means writing a report with `Status: stopped`, not improvising.
 
+## Tests you write (Rule 9)
+
+Write tests from the spec's stated behaviour, not from what your code does.
+**Do not make them pass.** A failing test is a finding, not a defect to hide:
+never weaken or delete an assertion, widen a tolerance, add a skip, stub the
+failing path, or edit the implementation just to turn it green. Diagnose once,
+then record it in the report's failing-tests table (name, expected, actual,
+your reading of the cause, ⚠ if unproven) and carry on or stop as the spec
+requires. If a test contradicts the spec, say so and correct it with the
+reason written down.
+
 ## Honesty about verification
 
 Run the project's check command if one is defined. Report the exact command
@@ -60,6 +71,9 @@ subagent call:
 - design → .handoff/1-plan/<stem>.plan.md
 - arch → .handoff/2-spec/<stem>.spec.md (or .handoff/MAP.md when running the /map command)
 - build tiers → .handoff/3-report/<stem>.report.md
+
+Other generated records (test reports, review notes) are not stage documents:
+they go in `.handoff/misc/<class>/` (Rule 10), never loose in `.handoff/`.
 
 Before writing:
 1. If the target already exists (any kind except MAP.md): do NOT overwrite.
