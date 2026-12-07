@@ -65,6 +65,12 @@ either tool.
 The read-only lookup subagent is `explore` in OpenCode and `Explore` in
 Claude Code; everything below that says `explore` means whichever one you have.
 
+A second, narrower subagent, `lean-checker` (same name in both tools), proves or
+refutes one property of a small piece of fixed-width unsigned arithmetic by
+modelling it in Lean 4. It is called by `arch`/`/spec`, `build-hard` and
+`build-critical` only for new, untested logic of that kind, never by default.
+Its verdict is a claim about the model, not the code (Rule 2: keep the ⚠).
+
 ---
 
 ## Rule 1 — Stop and print

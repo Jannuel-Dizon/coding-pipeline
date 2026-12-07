@@ -88,6 +88,20 @@ Go check them. Item 3 is not optional, and "nothing" is a valid answer
 only after you have looked — the highest-value finding in a spec is
 routinely the one the plan never raised.
 
+## New fixed-width arithmetic (optional `lean-checker`)
+
+If the slice contains bit-level or fixed-width **unsigned** arithmetic that is
+new and untested — packing or unpacking registers, length/offset/index maths,
+masks, truncating casts — and a wrong result would be silent, flag it as a ⚠
+item and you MAY send ONE request to the `lean-checker` subagent: the function
+(`path:line`), the property in one sentence, preconditions, and the stem.
+Do not send anything else (state machines, signed or floating-point maths,
+pointers, loops, general review): it answers `OUT OF SCOPE` and the call is
+wasted. Copy its verdict into the spec verbatim, including its model-vs-code ⚠
+line. `PROVED` means the Lean model meets the property, not that the code is
+correct; `COULD NOT PROVE` is not "invalid". If it reports `no-lean`, say Lean
+is not installed on this device and carry on; do not retry.
+
 ## Tiering
 
 Assign `T1`, `T2`, or `T3` per the definitions in the pipeline `AGENTS.md`, and

@@ -9,7 +9,7 @@
 # OpenCode  (~/.config/opencode): opencode/{opencode.jsonc,commands} and
 #           shared/{AGENTS.md,prompts,templates}, plus `pipeline` -> this repo (scripts and VERSION).
 # Claude    (~/.claude): `pipeline` -> this repo, rules/pipeline.md (the shared
-#           rules), skills/<name> for each pipeline skill, agents/Explore.md,
+#           rules), skills/<name> for each pipeline skill, agents/{Explore,lean-checker}.md,
 #           and the PreToolUse handoff guard merged into settings.json.
 #
 # Personal per-device OpenCode tweaks go in local-overrides.jsonc, which this
@@ -114,6 +114,7 @@ for d in "$REPO_DIR"/claude/skills/*/; do
 done
 "$REPO_DIR/scripts/build-explore-agent.sh" >/dev/null
 link_to "$REPO_DIR/claude/agents/Explore.md" "$CLAUDE_DIR/agents/Explore.md"
+link_to "$REPO_DIR/claude/agents/lean-checker.md" "$CLAUDE_DIR/agents/lean-checker.md"
 python3 "$REPO_DIR/scripts/merge-claude-settings.py" \
   "$CLAUDE_DIR/settings.json" "$REPO_DIR/claude/settings.pipeline.json"
 fi

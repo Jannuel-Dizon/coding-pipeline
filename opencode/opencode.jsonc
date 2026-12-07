@@ -164,7 +164,8 @@
         { "action": "shell", "resource": "git checkout*", "effect": "deny" },
         { "action": "shell", "resource": "git reset*", "effect": "deny" },
         { "action": "subagent", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "explore", "effect": "allow" }
+        { "action": "subagent", "resource": "explore", "effect": "allow" },
+        { "action": "subagent", "resource": "lean-checker", "effect": "allow" }
       ]
     },
     "build": {
@@ -228,7 +229,8 @@
         { "action": "shell", "resource": "git push*", "effect": "deny" },
         { "action": "shell", "resource": "git reset*", "effect": "deny" },
         { "action": "subagent", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "explore", "effect": "allow" }
+        { "action": "subagent", "resource": "explore", "effect": "allow" },
+        { "action": "subagent", "resource": "lean-checker", "effect": "allow" }
       ]
     },
     "build-critical": {
@@ -274,7 +276,8 @@
         { "action": "shell", "resource": "git push*", "effect": "deny" },
         { "action": "shell", "resource": "*-exec*", "effect": "deny" },
         { "action": "subagent", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "explore", "effect": "allow" }
+        { "action": "subagent", "resource": "explore", "effect": "allow" },
+        { "action": "subagent", "resource": "lean-checker", "effect": "allow" }
       ]
     },
     "explore": {
@@ -296,6 +299,31 @@
         { "action": "glob", "resource": "*", "effect": "allow" },
         { "action": "edit", "resource": "*", "effect": "deny" },
         { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "webfetch", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" }
+      ]
+    },
+    "lean-checker": {
+      "mode": "subagent",
+      "description": "Proves or refutes ONE property of a small pure function over fixed-width unsigned integers (packing/unpacking, length/offset/index math, masks, shifts, truncating casts) by modelling it in Lean 4 with bv_decide. Call when a spec or build has such arithmetic that is new and untested. Give it the function (path:line), the property in one sentence, preconditions, and the slice stem. Answers OUT OF SCOPE for state machines, signed or floating-point maths, pointers, loops, concurrency, general review.",
+      // "model": "opencode-go/deepseek-v4.1-flash-free",
+      "model": "opencode/deepseek-v4.1-flash-free#max",
+      "request": {
+        "body": {
+          "temperature": 0.1
+        }
+      },
+      "system": "{file:./prompts/lean-checker.md}",
+      "permissions": [
+        { "action": "read", "resource": "*", "effect": "allow" },
+        { "action": "read", "resource": "*.env", "effect": "deny" },
+        { "action": "read", "resource": "*.env.*", "effect": "deny" },
+        { "action": "grep", "resource": "*", "effect": "allow" },
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "edit", "resource": ".handoff/misc/lean-checker/**", "effect": "allow" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "~/.config/opencode/pipeline/scripts/lean-check.py*", "effect": "allow" },
         { "action": "webfetch", "resource": "*", "effect": "deny" },
         { "action": "subagent", "resource": "*", "effect": "deny" }
       ]

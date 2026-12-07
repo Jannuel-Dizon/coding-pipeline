@@ -78,6 +78,17 @@ your reading of the cause, ⚠ if unproven) and carry on or stop as the spec
 requires. If a test contradicts the spec, say so and correct it with the
 reason written down.
 
+## New fixed-width arithmetic (optional `lean-checker`)
+
+For bit-level or fixed-width **unsigned** arithmetic that is new and untested
+and where a wrong result would be silent, you MAY — in the adversarial pass,
+before writing code — send ONE request to the `lean-checker` subagent: the
+function, the property in one sentence, preconditions, the stem. Nothing else;
+it answers `OUT OF SCOPE`. Record its verdict verbatim in the report with its
+model-vs-code ⚠ line. `PROVED` is a claim about the Lean model and never
+substitutes for the adversarial analysis or for real-environment testing; a
+`COUNTEREXAMPLE` is a finding to trace through the real code and report.
+
 ## Never
 
 - Never widen scope beyond the spec's file list.

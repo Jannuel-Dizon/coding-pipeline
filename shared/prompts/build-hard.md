@@ -34,6 +34,17 @@ Before writing each non-trivial piece, work through:
 Prefer the boring construction. Clever code at T2 is how something ends up
 needing T3 review later.
 
+## New fixed-width arithmetic (optional `lean-checker`)
+
+Before implementing bit-level or fixed-width **unsigned** arithmetic that is new
+and untested (packing or unpacking, length/offset/index maths, masks, truncating
+casts) and where a wrong result would be silent, you MAY send ONE request to the
+`lean-checker` subagent: the function, the property in one sentence,
+preconditions, the stem. Nothing else — it answers `OUT OF SCOPE`. Put its
+verdict in the report verbatim with its model-vs-code ⚠ line: `PROVED` is a
+claim about the Lean model, not the C. A `COUNTEREXAMPLE` is a finding to trace
+through the real code and report, not to quietly fix around (Rule 9's spirit).
+
 ## Stop and ask when
 
 - The spec's approach is contradicted by the code and the correction changes
