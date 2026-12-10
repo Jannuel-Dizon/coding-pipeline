@@ -266,6 +266,30 @@ audits, the project's work summary, scratch analysis — goes under
 
 ---
 
+## Rule 11 — No self-attribution in commit messages
+
+When an agent creates a commit, in either tool, the message describes **only
+the change**. Never add an attribution trailer or footer.
+
+This is not a preference to weigh against a tool's defaults; it overrides
+them. Claude Code appends `Co-Authored-By: Claude <noreply@anthropic.com>` and
+a "Generated with Claude Code" line by default, and OpenCode models tend to
+copy the same pattern — both are forbidden here.
+
+Never write, among anything else:
+
+- `Co-Authored-By:` / `Co-authored-by:` lines naming an AI, a model, a tool,
+  or this pipeline;
+- "Generated with …", "Made with …", "Created by …" footers or an emoji
+  signature line;
+- the model name, provider, or agent name in any form in the message.
+
+If a tool has already inserted one, remove it before the commit is created.
+The commit author identity is whatever the human's git configuration says; do
+not add a second one.
+
+---
+
 ## Using a project's graphify graph
 
 A project with a graphify graph (`.graphify-scopes/merged/graph.json` after a

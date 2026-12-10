@@ -174,6 +174,14 @@ anywhere else under `.handoff/`, nested stage directories, loose files in
 allowed `.handoff/misc/**` and the rule is carried by the shared rules file.
 `init-project.sh` creates `misc/`; re-run it in an existing project to add it.
 
+## No self-attribution in commits (Rule 11)
+
+Agents commit with a message that describes only the change. No
+`Co-Authored-By:` trailer, no "Generated with Claude Code" footer, no model,
+provider or agent name — Claude Code's default trailer is explicitly
+overridden. In either tool the rule is carried by the shared rules file; there
+is no deterministic guard, so a human reviewing the commits is the check.
+
 ## Job directory and `/work-summary`
 
 `/work-summary` (either tool) writes `summary.md` and `status.md` for the

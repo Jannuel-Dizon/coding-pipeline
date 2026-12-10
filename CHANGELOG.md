@@ -5,6 +5,17 @@ process — prompts, commands, templates) or needs a manual look at each
 project's filled `opencode.jsonc` / `AGENTS.md` (structural — new agents,
 changed defaults, changed permission shape).
 
+## 2.3.2
+
+**Safe to pull** — rules text only (both tools load `shared/AGENTS.md` by
+symlink, so no reinstall is needed).
+
+- **Rule 11 — no self-attribution in commit messages.** An agent's commit
+  message describes only the change: no `Co-Authored-By:` line, no
+  "Generated with Claude Code" footer, no model, provider or agent name in the
+  message. This explicitly overrides Claude Code's default co-author trailer
+  and OpenCode models copying the same pattern.
+
 ## 2.3.1
 
 **Safe to pull** — prompt text only.
