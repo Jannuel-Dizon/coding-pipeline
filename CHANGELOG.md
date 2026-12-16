@@ -5,6 +5,17 @@ process — prompts, commands, templates) or needs a manual look at each
 project's filled `opencode.jsonc` / `AGENTS.md` (structural — new agents,
 changed defaults, changed permission shape).
 
+## 3.2.0
+
+**Safe to pull.** Run `scripts/dashboard.py scan <folder>` to register existing
+projects, then `scripts/dashboard.py start`.
+
+- **Dashboard:** `dashboard.py` serves a read-only page over registered
+  projects, including each project's overview. `start` installs a macOS login
+  item; `stop` removes it.
+- `init-project.sh` registers the project it sets up.
+- Bundles Mermaid 11.17.2.
+
 ## 3.1.0
 
 **Safe to pull.** Run `install-global.sh` again to link `/overview` and add its
@@ -14,7 +25,6 @@ permission.
   data for a project's front page. `overview.py` checks and stamps it.
 - **Rule 15:** where that file exists, each build checks whether it needs
   updating. Rule 10 allows `.handoff/overview/`.
-- The dashboard that draws it is not built yet.
 
 ## 3.0.0
 

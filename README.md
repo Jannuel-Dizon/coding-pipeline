@@ -426,6 +426,7 @@ scripts/
   tracker.py                    creates and edits .handoff/tracker/tracker.xlsx
   xlsx_lite.py                  the small .xlsx reader/writer both of these use
   overview.py                   checks and stamps a project's overview.json
+  dashboard.py                  the read-only web page over your projects
   ingest-workitems.py           tracker.xlsx -> .workitems/
 ```
 
@@ -582,7 +583,25 @@ A block can name the files it came from. `overview.py check` reports blocks
 whose files have changed since they were written, and after each build the agent
 checks whether anything shown needs updating (Rule 15).
 
-The dashboard that draws these files is not built yet.
+## Dashboard
+
+A read-only page over your projects: a front page across all of them, and per
+project its overview, epics, sprints, tasks and slices.
+
+```
+scripts/dashboard.py scan ~/Dev     # register projects that have .handoff/
+scripts/dashboard.py start          # http://127.0.0.1:8799, in the background
+scripts/dashboard.py stop           # stop it and remove the login item
+```
+
+`start` (macOS) installs a login item, so it stays running and returns after a
+reboot. After updating the pipeline, run `start` again to pick up the new code.
+`add`, `remove` and `list` manage the registry
+(`~/.config/coding-pipeline/projects`); `init-project.sh` registers each project
+it sets up. Elsewhere than macOS, use `run`.
+
+It listens on this machine only, writes nothing and runs nothing from a project.
+Diagrams are drawn by a bundled copy of Mermaid 11.17.2.
 
 ## Adapting it
 

@@ -263,6 +263,16 @@ elif [ -e "$PROJECT/.git" ]; then
   say_flag ".git is present but git cannot read this repo — .git/info/exclude not updated"
 fi
 
+# --------------------------------------------------------------- dashboard ---
+
+if [ "$DRY" = 1 ]; then
+  echo "  + dashboard registry (would add)"
+elif out="$(python3 -I "$REPO_DIR/scripts/dashboard.py" add "$PROJECT" 2>&1)"; then
+  if [ "$out" = added ]; then say_created "dashboard registry"; else say_kept "dashboard registry already lists this project"; fi
+else
+  say_flag "could not add to the dashboard: $out"
+fi
+
 # ----------------------------------------------------------- global layers ---
 
 [ -e "$CONFIG_HOME/opencode/pipeline" ] || \
