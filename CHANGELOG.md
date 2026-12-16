@@ -5,6 +5,17 @@ process — prompts, commands, templates) or needs a manual look at each
 project's filled `opencode.jsonc` / `AGENTS.md` (structural — new agents,
 changed defaults, changed permission shape).
 
+## 3.1.0
+
+**Safe to pull.** Run `install-global.sh` again to link `/overview` and add its
+permission.
+
+- **`/overview`** (both tools) writes `.handoff/overview/overview.json`, the
+  data for a project's front page. `overview.py` checks and stamps it.
+- **Rule 15:** where that file exists, each build checks whether it needs
+  updating. Rule 10 allows `.handoff/overview/`.
+- The dashboard that draws it is not built yet.
+
 ## 3.0.0
 
 **Breaking.** The only tracker source is now `.handoff/tracker/tracker.xlsx`.

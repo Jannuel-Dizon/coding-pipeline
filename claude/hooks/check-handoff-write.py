@@ -17,7 +17,8 @@ talked out of it. It blocks a Write into .handoff/{1-plan,2-spec,3-report}/ when
 
 It also guards the *layout* of .handoff/ (Rule 10). A Write anywhere else under
 .handoff/ is blocked unless it is one of the known top-level files (MAP.md and
-the three templates) or lands in .handoff/misc/<class>/..., where <class> is a
+the three templates), is overview/overview.json (Rule 15), or lands in
+.handoff/misc/<class>/..., where <class> is a
 lowercase kebab-case name. .handoff/tracker/ belongs to tracker.py (Rule 14),
 which runs through Bash, so a Write there is blocked too. That keeps stray
 directories and loose files out of the record: agents create <class> directories freely, nothing else.
@@ -39,6 +40,7 @@ DIRS = {"1-plan": "plan", "2-spec": "spec", "3-report": "report"}
 PATH_RE = re.compile(r"(?:^|/)\.handoff/(1-plan|2-spec|3-report)/([^/]+)$")
 HANDOFF_RE = re.compile(r"(?:^|/)\.handoff/(.+)$")
 TOP_FILES = {"MAP.md", "PLAN_TEMPLATE.md", "SPEC_TEMPLATE.md", "REPORT_TEMPLATE.md"}
+OVERVIEW_FILE = "overview/overview.json"  # Rule 15
 MISC_RE = re.compile(r"^misc/[a-z0-9]+(?:-[a-z0-9]+)*/[^/].*$")
 NAME_RE = re.compile(r"^(?P<stem>\d{4}-\d{2}-\d{2}-[A-Za-z0-9][A-Za-z0-9_-]*)\.(?P<kind>plan|spec|report)\.md$")
 HEADER_RE = re.compile(r"^\s*(Stem|Stage|Status|Tier|Pipeline|Model):[ \t]*(.*?)\s*$")
@@ -60,7 +62,7 @@ def block(msg: str) -> None:
 def check_layout(rest: str) -> None:
     """Block a write under .handoff/ that is not a stage document and not in a
     known place. `rest` is the path after '.handoff/'."""
-    if rest in TOP_FILES or MISC_RE.match(rest):
+    if rest in TOP_FILES or rest == OVERVIEW_FILE or MISC_RE.match(rest):
         return
     first = rest.split("/", 1)[0]
     if first in DIRS:
@@ -78,7 +80,7 @@ def check_layout(rest: str) -> None:
     block(
         f"'.handoff/{rest}' is not a permitted location. .handoff/ holds 1-plan/, "
         f"2-spec/, 3-report/, MAP.md, the templates, misc/<class>/ and tracker/ "
-        f"(written only by tracker.py, Rule 14). Put any other "
+        f"(written only by tracker.py, Rule 14) and overview/overview.json. Put any other "
         f"generated record in .handoff/misc/<class>/ — you may create the <class> "
         f"directory (Rule 10)."
     )

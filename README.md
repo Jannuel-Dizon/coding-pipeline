@@ -26,7 +26,7 @@ AGENTS.md        project facts, T3 floor (shared)    CLAUDE.md  → imports AGEN
 | 2 spec | `/arch <stem>` | `/spec <slice \| ticket \| plan stem>` in plan mode | `.handoff/2-spec/<stem>.spec.md` |
 | 3 build | `/build <stem>` on the tier's agent | `/build <stem>` on the tier's model | `.handoff/3-report/<stem>.report.md` |
 | late report | `/handoff <stem>` | `/handoff <stem>` | same |
-| helpers | `/ask` `/status` `/tracker` `/map` `/init` `/work-summary` | `/ask` `/progress` `/tracker` `/map` `/init` `/work-summary` | — (`/work-summary` → `.handoff/misc/work-summary/`) |
+| helpers | `/ask` `/status` `/tracker` `/overview` `/map` `/init` `/work-summary` | `/ask` `/progress` `/tracker` `/overview` `/map` `/init` `/work-summary` | — (`/work-summary` → `.handoff/misc/work-summary/`) |
 
 In Claude Code only `/spec` writes the spec (explore + plan mode, written after
 you approve the plan) and only the build session writes the report. A hook
@@ -406,9 +406,9 @@ shared/                         used by both tools
   templates/                    the three handoff templates
 opencode/                       → ~/.config/opencode/
   opencode.jsonc                seven agents: models and permissions
-  commands/                     /plan /arch /build /handoff /map /init /ask /tracker /status
+  commands/                     /plan /arch /build /handoff /map /init /ask /tracker /overview /status
 claude/                         → ~/.claude/
-  skills/                       /spec /build /handoff /ask /progress /tracker /map /init
+  skills/                       /spec /build /handoff /ask /progress /tracker /overview /map /init
   agents/Explore.md             generated from shared/prompts/explore.md
   hooks/, settings.pipeline.json  handoff write guard and its settings entry
   settings.rtk.json             RTK hook and ask rule, merged only with --rtk
@@ -425,6 +425,7 @@ scripts/
   merge-claude-settings.py      merges the hook into ~/.claude/settings.json safely
   tracker.py                    creates and edits .handoff/tracker/tracker.xlsx
   xlsx_lite.py                  the small .xlsx reader/writer both of these use
+  overview.py                   checks and stamps a project's overview.json
   ingest-workitems.py           tracker.xlsx -> .workitems/
 ```
 
@@ -567,6 +568,21 @@ write files at all, so this can't happen by accident.
 Ingest rebuilds `.workitems/` in full. Items removed from the workbook have
 their files deleted. If a run would remove at least 5 items and 40% of what is
 on disk, it refuses and lists them; confirm with `--force-prune`.
+
+## Project overview
+
+A project can describe its own front page for the dashboard in
+`.handoff/overview/overview.json`. Run `/overview` in either tool: the agent
+recommends what to show, you add or remove until it is right, and it writes the
+file. The file is data only (text, cards, chip groups, tables, on/off strips,
+bars, diagrams), so no project supplies HTML or code. `overview.py --help` has
+the format.
+
+A block can name the files it came from. `overview.py check` reports blocks
+whose files have changed since they were written, and after each build the agent
+checks whether anything shown needs updating (Rule 15).
+
+The dashboard that draws these files is not built yet.
 
 ## Adapting it
 

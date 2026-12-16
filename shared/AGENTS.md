@@ -243,8 +243,9 @@ Never omit a failure to keep the report looking clean.
 ## Rule 10 — `.handoff/misc/` is where everything else goes
 
 `.handoff/` contains exactly: `1-plan/`, `2-spec/`, `3-report/`, `MAP.md`, the
-three templates, `misc/`, and `tracker/` (only in a project with a tracker,
-Rule 14). Never add another top-level file or directory there.
+three templates, `misc/`, `tracker/` (only in a project with a tracker,
+Rule 14) and `overview/` (only in a project with an overview, Rule 15). Never
+add another top-level file or directory there.
 
 Every other generated record — test reports, `lean-checker` verdicts, reviews,
 audits, the project's work summary, scratch analysis — goes under
@@ -357,6 +358,28 @@ no task applies, comma-separated for several. With several, each task's part of
 a section starts with its own `Ticket: <id>` line, and that part ends at the
 next `Ticket:` line or `##` heading. Text above the first one is shared. A
 report uses the same IDs as its spec.
+
+---
+
+## Rule 15 — Keeping the overview current
+
+`.handoff/overview/overview.json` is the project's front page on the dashboard:
+data only, started by a human with `/overview`. Never start one outside that
+command. When the file exists, at the end of each build, before the report:
+
+- **Check it.** Run `overview.py check` (`~/.claude/pipeline/scripts/` in Claude
+  Code, `~/.config/opencode/pipeline/scripts/` in OpenCode), and consider
+  whether your change affects anything shown, including things no source file
+  covers.
+- **Change only what needs changing**, with values you read (Rule 2), then
+  `overview.py stamp <block numbers>` for the blocks you verified. A block that
+  is stale but still right only needs the stamp, after you have re-read its
+  source.
+- **Say so in the report:** which blocks changed, or that none needed to.
+- **Adding or removing a block needs the human's OK.**
+
+The file is part of the record, like the report, so a binding file list (T3)
+does not exclude it.
 
 ---
 
