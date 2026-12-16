@@ -5,6 +5,12 @@ process — prompts, commands, templates) or needs a manual look at each
 project's filled `opencode.jsonc` / `AGENTS.md` (structural — new agents,
 changed defaults, changed permission shape).
 
+## 3.2.1
+
+**Safe to pull.**
+
+- `/overview` no longer says the dashboard is not built.
+
 ## 3.2.0
 
 **Safe to pull.** Run `scripts/dashboard.py scan <folder>` to register existing

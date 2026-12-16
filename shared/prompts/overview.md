@@ -37,5 +37,5 @@ pages. Do not repeat them here.
 - Keep it short. A page someone scans in a minute beats a complete one.
 
 The website draws the file and runs nothing from the project, so there is no
-HTML and no script to write. It is not built yet: tell the human they will see
-the page once it is.
+HTML and no script to write. Tell the human to reload the project's dashboard
+page to see it (`scripts/dashboard.py` in the pipeline repo).
