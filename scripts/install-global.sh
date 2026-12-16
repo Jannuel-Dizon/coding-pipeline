@@ -140,6 +140,13 @@ for d in "$REPO_DIR"/claude/skills/*/; do
   n="$(basename "$d")"
   link_to "${d%/}" "$CLAUDE_DIR/skills/$n"
 done
+# A skill removed from the repo leaves a dead link behind. Only ours are touched.
+for l in "$CLAUDE_DIR"/skills/*; do
+  if [ -L "$l" ] && [ ! -e "$l" ] && [[ "$(readlink "$l")" == "$REPO_DIR"/claude/skills/* ]]; then
+    rm "$l"
+    echo "removed dead skill link: $l"
+  fi
+done
 "$REPO_DIR/scripts/build-explore-agent.sh" >/dev/null
 link_to "$REPO_DIR/claude/agents/Explore.md" "$CLAUDE_DIR/agents/Explore.md"
 link_to "$REPO_DIR/claude/agents/lean-checker.md" "$CLAUDE_DIR/agents/lean-checker.md"

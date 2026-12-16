@@ -15,7 +15,10 @@
   },
   "permissions": {
     "allow": [
-      "Bash(~/.claude/pipeline/scripts/lean-check.py *)"
+      "Bash(~/.claude/pipeline/scripts/lean-check.py *)",
+      "Bash(~/.claude/pipeline/scripts/tracker.py *)",
+      "Bash(~/.claude/pipeline/scripts/ingest-workitems.py *)",
+      "Bash(~/.claude/pipeline/scripts/ingest-workitems.py)"
     ]
   }
 }

@@ -5,6 +5,27 @@ process — prompts, commands, templates) or needs a manual look at each
 project's filled `opencode.jsonc` / `AGENTS.md` (structural — new agents,
 changed defaults, changed permission shape).
 
+## 3.0.0
+
+**Breaking.** The only tracker source is now `.handoff/tracker/tracker.xlsx`.
+The HTML, CSV, Google Sheets and AppFlowy importers are removed, so a project
+that used one cannot re-import until it has a workbook. Its existing
+`.workitems/` stays readable. Run `install-global.sh` again to add the new
+permissions.
+
+- **`tracker.py`** creates and edits the workbook, keeps backups and
+  regenerates `.workitems/`.
+- **`/tracker`** (both tools) creates the tracker and roadmap by conversation
+  and updates them later. It replaces `/tickets`. `tracker.py` gains `apply`,
+  `remove` and `roadmap`.
+- **`ingest-workitems.py`** reads `.xlsx` only. Removed: `--from-html`,
+  `--from-csv`, `--from-appflowy` and their options, `--id-pattern`,
+  `--id-column`, `--prefix`, `--epic`, `--done-status`. Items gain a Sprint.
+- **Rule 14:** what agents may change in a tracker, and `Ticket:` lines in
+  specs and reports. Rule 10 allows `.handoff/tracker/`.
+- Not tested: how Numbers or Excel save and recalculate the workbook, and
+  OpenCode's matching of the new permission patterns.
+
 ## 2.4.0
 
 **Safe to pull** for the rules and prompts. RTK is off until you run

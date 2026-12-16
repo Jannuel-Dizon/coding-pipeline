@@ -243,8 +243,8 @@ Never omit a failure to keep the report looking clean.
 ## Rule 10 — `.handoff/misc/` is where everything else goes
 
 `.handoff/` contains exactly: `1-plan/`, `2-spec/`, `3-report/`, `MAP.md`, the
-three templates, and `misc/`. Never add another top-level file or directory
-there.
+three templates, `misc/`, and `tracker/` (only in a project with a tracker,
+Rule 14). Never add another top-level file or directory there.
 
 Every other generated record — test reports, `lean-checker` verdicts, reviews,
 audits, the project's work summary, scratch analysis — goes under
@@ -324,6 +324,39 @@ style from the question:
 - Keep labels short and each diagram to about 12 nodes; split anything larger.
 - In a report, draw only what was built differently from the spec, or a flow
   the spec never drew. Otherwise point to the spec's diagram.
+
+---
+
+## Rule 14 — The tracker and ticket lines
+
+A tracker is opt-in. Its one source is `.handoff/tracker/tracker.xlsx`;
+`.workitems/` is generated from it and never edited by hand. A project without
+one stays free-form, and nothing here asks it to start one.
+
+When `.workitems/TRACKING.md` says `Tracking: yes`:
+
+- **Change the tracker only through the helper**, run from the project root:
+  `~/.claude/pipeline/scripts/tracker.py` in Claude Code,
+  `~/.config/opencode/pipeline/scripts/tracker.py` in OpenCode. It backs the
+  file up, refuses while a spreadsheet app has it open, and regenerates
+  `.workitems/`.
+- **You may add epics, stories and tasks without asking.** Check `list` for an
+  existing item first, and name every new ID in your reply (and in the report
+  during a build). New items are `todo` with no sprint.
+- **You may set `in progress` or `blocked`, and `done` only when the
+  definition of done has been met and checked** (Rule 2).
+- **Everything else needs the human's OK:** removing, rewording or re-sprinting
+  an existing item, and editing the roadmap. A sprint may be set on a new item
+  only as part of a draft the human approved.
+
+`/tracker` is how a human starts or reshapes a tracker. Never start one, or
+suggest one, outside it.
+
+**Ticket lines.** Every spec and report has `Ticket:` in its header: blank when
+no task applies, comma-separated for several. With several, each task's part of
+a section starts with its own `Ticket: <id>` line, and that part ends at the
+next `Ticket:` line or `##` heading. Text above the first one is shared. A
+report uses the same IDs as its spec.
 
 ---
 

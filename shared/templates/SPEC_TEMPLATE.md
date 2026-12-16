@@ -8,6 +8,7 @@ Tier:      T1 | T2 | T3
 Pipeline:  <VERSION, injected by the command>
 Model:     <model that wrote this>
 Plan:      .handoff/1-plan/<stem>.plan.md | none (direct spec)
+Ticket:    <ID, ID, ...> (leave blank if none; Rule 14)
 ```
 
 > Written by the architecture stage against the real codebase. Claims here are

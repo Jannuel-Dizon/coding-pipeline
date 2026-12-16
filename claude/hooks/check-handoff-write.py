@@ -18,8 +18,9 @@ talked out of it. It blocks a Write into .handoff/{1-plan,2-spec,3-report}/ when
 It also guards the *layout* of .handoff/ (Rule 10). A Write anywhere else under
 .handoff/ is blocked unless it is one of the known top-level files (MAP.md and
 the three templates) or lands in .handoff/misc/<class>/..., where <class> is a
-lowercase kebab-case name. That keeps stray directories and loose files out of
-the record: agents create <class> directories freely, nothing else.
+lowercase kebab-case name. .handoff/tracker/ belongs to tracker.py (Rule 14),
+which runs through Bash, so a Write there is blocked too. That keeps stray
+directories and loose files out of the record: agents create <class> directories freely, nothing else.
 
 Anything else passes: other paths, other tools, Edit (a report's status line
 legitimately gets edited later), and any input this script cannot parse — it
@@ -76,7 +77,8 @@ def check_layout(rest: str) -> None:
         )
     block(
         f"'.handoff/{rest}' is not a permitted location. .handoff/ holds 1-plan/, "
-        f"2-spec/, 3-report/, MAP.md, the templates, and misc/<class>/. Put any other "
+        f"2-spec/, 3-report/, MAP.md, the templates, misc/<class>/ and tracker/ "
+        f"(written only by tracker.py, Rule 14). Put any other "
         f"generated record in .handoff/misc/<class>/ — you may create the <class> "
         f"directory (Rule 10)."
     )

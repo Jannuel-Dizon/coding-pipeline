@@ -26,7 +26,7 @@ AGENTS.md        project facts, T3 floor (shared)    CLAUDE.md  → imports AGEN
 | 2 spec | `/arch <stem>` | `/spec <slice \| ticket \| plan stem>` in plan mode | `.handoff/2-spec/<stem>.spec.md` |
 | 3 build | `/build <stem>` on the tier's agent | `/build <stem>` on the tier's model | `.handoff/3-report/<stem>.report.md` |
 | late report | `/handoff <stem>` | `/handoff <stem>` | same |
-| helpers | `/ask` `/status` `/tickets` `/map` `/init` `/work-summary` | `/ask` `/progress` `/tickets` `/map` `/init` `/work-summary` | — (`/work-summary` → `.handoff/misc/work-summary/`) |
+| helpers | `/ask` `/status` `/tracker` `/map` `/init` `/work-summary` | `/ask` `/progress` `/tracker` `/map` `/init` `/work-summary` | — (`/work-summary` → `.handoff/misc/work-summary/`) |
 
 In Claude Code only `/spec` writes the spec (explore + plan mode, written after
 you approve the plan) and only the build session writes the report. A hook
@@ -80,8 +80,9 @@ Then, in Claude Code: `/spec <what you want>` (in plan mode) → approve →
 the agent the tier names → `/build <stem>` → `/handoff <stem>`.
 
 `/ask <question>` works from any tab, any time, for something not worth
-interrupting that flow for. `/status [scope]` and `/tickets [filter]` are the
-same idea, aimed specifically at the handoff record and the work item index.
+interrupting that flow for. `/status [scope]` is the
+same idea aimed at the handoff record, and `/tracker` answers questions about the
+work item index.
 
 ## Script commands
 
@@ -405,9 +406,9 @@ shared/                         used by both tools
   templates/                    the three handoff templates
 opencode/                       → ~/.config/opencode/
   opencode.jsonc                seven agents: models and permissions
-  commands/                     /plan /arch /build /handoff /map /init /ask /tickets /status
+  commands/                     /plan /arch /build /handoff /map /init /ask /tracker /status
 claude/                         → ~/.claude/
-  skills/                       /spec /build /handoff /ask /progress /tickets /map /init
+  skills/                       /spec /build /handoff /ask /progress /tracker /map /init
   agents/Explore.md             generated from shared/prompts/explore.md
   hooks/, settings.pipeline.json  handoff write guard and its settings entry
   settings.rtk.json             RTK hook and ask rule, merged only with --rtk
@@ -422,7 +423,9 @@ scripts/
   configured-model.sh           reads the configured model for an OpenCode agent
   build-explore-agent.sh        generates claude/agents/Explore.md from the shared explore prompt
   merge-claude-settings.py      merges the hook into ~/.claude/settings.json safely
-  ingest-workitems.py           task tracker(s) -> .workitems/ (html, csv/sheets, appflowy — combinable)
+  tracker.py                    creates and edits .handoff/tracker/tracker.xlsx
+  xlsx_lite.py                  the small .xlsx reader/writer both of these use
+  ingest-workitems.py           tracker.xlsx -> .workitems/
 ```
 
 **On file extensions:** `.jsonc` (not `.json`) throughout this template,
@@ -463,14 +466,13 @@ the entire update procedure, same as any other machine tracking the same repo.
 
 ## Work items
 
-Tickets live in whatever your team uses — AppFlowy, a shared HTML file, a
-Google Sheet, more than one of those at once. The pipeline does not read any
-of them directly. `scripts/ingest-workitems.py` converts one or several
-sources into a canonical tree:
+Tracking is optional. A project that has it keeps one workbook,
+`.handoff/tracker/tracker.xlsx`; one that doesn't stays free-form. The pipeline
+reads only what `scripts/ingest-workitems.py` generates from that workbook:
 
 ```
 .workitems/
-├── WORKITEMS.md          compact index — the planner and /tickets read this
+├── WORKITEMS.md          compact index — the planner reads this
 └── items/<ID>.md         full detail — read on demand when planning that item
 ```
 
@@ -478,72 +480,56 @@ Two tiers for the same reason `MAP.md` is capped: a full breakdown can be
 20k tokens, too much to re-read every session. The index is a few KB; the
 detail file is pulled only for the item actually being planned.
 
-### Sources
+### `/tracker`
 
-Three so far, and they combine — use one or all three in the same run:
+Run `/tracker` in either tool. With no tracker it asks about your goals, for as
+many rounds as it needs or until you say to make it, shows a draft, and writes
+only after you approve; then it offers a roadmap. With a tracker it reports
+progress, adds or changes items and plans sprints. Point it at an old CSV or
+notes to use them as reference.
 
-```sh
-# shared HTML breakdown
-./scripts/ingest-workitems.py --from-html BREAKDOWN.html --out .workitems
+### The tracker
 
-# CSV / TSV export, or a published Google Sheet URL
-./scripts/ingest-workitems.py --from-csv sheet.tsv --out .workitems
-./scripts/ingest-workitems.py --from-csv "https://docs.google.com/.../pub?output=csv" \
-    --out .workitems
+| Sheet | Holds |
+|---|---|
+| `Tasks` | ID, Level, Title, User Story, Description, DOD, Priority, Deps, Status, Sprint |
+| `Roadmap` | Sprint, Goal, Needs, Done when |
+| `Progress` | task counts per status and sprint, as formulas |
 
-# AppFlowy — discover first, then configure, then pull
-export APPFLOWY_URL=https://tasks.example.com
-export APPFLOWY_EMAIL=you@example.com APPFLOWY_PASSWORD=...
-./scripts/ingest-workitems.py --from-appflowy --list-databases
-./scripts/ingest-workitems.py --from-appflowy --database <id> --list-fields
-./scripts/ingest-workitems.py --from-appflowy --config .workitems/appflowy.json \
-    --out .workitems
-```
-
-**Combine them in one run** when different sources hold different parts of
-the truth — e.g. a detailed HTML spec plus a sheet that tracks live status:
+Run from the project root:
 
 ```sh
-./scripts/ingest-workitems.py \
-  --from-html BREAKDOWN.html \        # technical detail, DOD, dependencies
-  --from-csv sheet.tsv \              # hierarchy, user stories, owner, SP
-  --out .workitems
+T=~/.claude/pipeline/scripts/tracker.py     # OpenCode: ~/.config/opencode/pipeline/...
+$T init
+$T add --level epic --title "Bench bring-up"
+$T add --level story --parent M1 --title "Board talks" --story "As a ... I want ..."
+$T add --level task --parent M1-S1 --title "Upload over serial" --dod "..."
+$T set M1-S1-T1 --status "in progress" --sprint 1
+$T roadmap-set 1 --goal "Bench alive"
+$T list --status todo
+$T roadmap
+$T remove M1-S1-T1
+$T apply < draft.json                     # a whole draft, all or nothing
 ```
 
-Merge order matters — **first non-empty value per field wins**, so list your
-richest source first and thinner overlays (a live status board, say) after
-it. Every item file records which source(s) it came from, so a surprising
-value is traceable rather than mysterious.
+Status is `todo`, `in progress`, `blocked` or `done`. Every write keeps a copy
+in `.handoff/tracker/backups/` (newest 20), refuses while a spreadsheet lock
+file exists, and regenerates `.workitems/`. Agents' limits are Rule 14.
 
-Adding a new source means writing one function that returns the same dicts.
-Nothing downstream — the templates, the commands, the agents — changes.
+You can also edit the workbook by hand, then run
+`ingest-workitems.py` with no arguments. Columns are matched by header name and
+extra columns are ignored. **Numbers saves as `.numbers`**: use File → Export
+To → Excel over `tracker.xlsx`, or your change is not read. ⚠ The Numbers round
+trip has not been tested.
 
-### Handling inconsistent formats
-
-Real trackers don't agree on column names project to project. Three knobs
-absorb that without touching the script:
-
-- **Header matching is fuzzy** — case, spacing, and punctuation are ignored,
-  and common fields have aliases built in (`SP`/`Points`/`Story Points`;
-  `Deps`/`Dependencies`/`Blocked by`; `Owner`/`Assignee`).
-- **`--id-pattern`** for non-default ID schemes. `E1-S1-T1` style is the
-  default; `--id-pattern '\b[A-Z]{2,}-[A-Z]+-\d+\b'` matches something like
-  `BV-SETUP-001` instead.
-- **`--id-column`** when the identifier isn't under a column literally named
-  ID — common on kanban-style boards where the primary text field doubles as
-  the key. Without it, the parser falls back to scanning each row for
-  anything matching `--id-pattern`.
+Only `.xlsx` is read. The HTML, CSV, Google Sheets and AppFlowy importers were
+removed in 3.0.0 and can be recovered from git history.
 
 ### Hierarchy — epic / story / task
 
-`--from-csv` understands a `Level` column (`EPIC`/`STORY`/`TASK`), or infers
-depth from the ID's own dash-count if there isn't one. Only TASK-level rows
-become work items — that's the buildable unit — but each task's **parent
-story is folded in as context**, because the story row is usually where the
-actual user story lives ("As a DM Server, I want ... so that ...") and the
-task row is often just a title. That intent lands in the generated item file
-under **Why — parent story**, above the technical detail, so the planner
-sees why the task exists, not only what it says.
+IDs are `M1`, `M1-S1`, `M1-S1-T1`. Only TASK rows become work items. Each
+task's **parent story is folded in as context** under **Why — parent story**,
+so the planner sees why the task exists, not only what it says.
 
 ### Why materialise rather than let agents fetch live
 
@@ -554,32 +540,19 @@ version it was planned against, re-fetching costs tokens on every session,
 and a network dependency breaks offline. The generated files carry a source
 hash, so a stale snapshot is visible instead of silent.
 
-`ask` is the exception worth making — a live connector there is genuinely
-useful for throwaway "what's still open" questions that shouldn't require
-regenerating anything. Note that a source can be live-only and still useful
-that way even if it's too thin to plan from — a kanban board with just an ID
-and a status column tells `/tickets` what's in progress right now, even
-though `--from-html` or `--from-csv` is doing the actual content.
+### Priority is not a tier
 
-### Story points are not tiers
-
-The one mapping to never make. Points measure **effort**; tiers measure
-**blast radius**. A 1-point change to signature verification is T3. An
-8-point mechanical refactor across twenty files is T1. Points legitimately
-inform *slicing* — an 8-pointer usually wants splitting before planning —
-and nothing else. The generated index says so in its own header, and
-`/tickets` is instructed never to infer a tier from points.
+Priority and size say nothing about blast radius. A tiny change to signature
+verification is T3. Tier is assigned against the T3 floor, never read off the
+tracker.
 
 ### The flow
 
-`/tickets <filter>` browses the index on the cheap `ask` agent and reports
-candidates, leading with what is unblocked. It cannot plan and cannot switch
-agents — you pick. Then `/plan <ID> <what you want>` starts the pipeline
-normally. The ticket's definition-of-done carries into the spec's acceptance
-section; its dependencies carry into the plan's; its parent story's user
-story carries into the plan's own intent section.
+`/tracker` reports what is unblocked. Then `/plan <ID> <what you want>` (or
+`/spec` in Claude Code) starts the pipeline; the task's definition of done
+carries into the acceptance section and its parent story into the intent.
 
-`/status [scope]` is the same idea pointed at the *pipeline's own* history —
+`/status [scope]` looks at the *pipeline's own* history —
 what's been planned, specced, and actually built, distinguishing `complete`
 from `partial`/`stopped`/still-in-progress rather than rounding everything
 up to "done". It's a summary for the conversation, not a new record: if a
@@ -589,37 +562,11 @@ decision record is exactly the failure mode the stop-and-print discipline
 elsewhere in this pipeline exists to prevent — `ask` deliberately can't
 write files at all, so this can't happen by accident.
 
-### Rerunning as tickets change
+### Regeneration
 
-Rerun the same command whenever tickets are added, edited, or finished — it's
-a full regeneration from the source(s), not an incremental diff, so there's
-no separate "sync" step:
-
-```sh
-./scripts/ingest-workitems.py --from-html BREAKDOWN.html --out .workitems
-```
-
-Added and changed tickets just show up correctly. Removed tickets (finished
-and taken off the board, deleted, renamed) have their `items/<ID>.md` deleted
-too — the index and the detail files always move together.
-
-If a rerun would remove an unusually large share of what's currently on disk
-(≥5 items and ≥40% of the total), it refuses and lists what it *would* have
-removed instead of deleting anything. That pattern is far more often a
-`--from-*` flag left off a multi-source command than that many tickets
-actually vanishing at once — confirm with `--force-prune` if the removal is
-genuinely real.
-
-Since the output is committed, `git diff` after a rerun is the actual
-audit trail: added items are new files, finished ones show a status change,
-removed ones show as deletions.
-
-### One tracker doesn't mean one output
-
-If different boards genuinely track different projects, run the ingester
-once per project with a different `--out`. Merging is for combining sources
-that describe the *same* work; it isn't for combining unrelated work into one
-index just because it's convenient to fetch in one pass.
+Ingest rebuilds `.workitems/` in full. Items removed from the workbook have
+their files deleted. If a run would remove at least 5 items and 40% of what is
+on disk, it refuses and lists them; confirm with `--force-prune`.
 
 ## Adapting it
 

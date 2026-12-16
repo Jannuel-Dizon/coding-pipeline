@@ -1,104 +1,47 @@
 #!/usr/bin/env python3
 """
-ingest-workitems.py — convert a task source into the canonical work item format.
+ingest-workitems.py — turn the tracker workbook into the canonical work items.
 
-The pipeline never reads your task tracker directly. It reads
-`.workitems/`, which this script generates. Swap the source and no
-agent, prompt, or command changes.
+The pipeline never reads the tracker directly. It reads `.workitems/`, which
+this script generates from `.handoff/tracker/tracker.xlsx` (create and edit
+that with tracker.py, or by hand). Run from the project root:
 
-SOURCES
-    --from-html FILE        HTML breakdown with ID/Task/P/SP/Deps tables
-    --from-csv FILE_OR_URL  CSV/TSV export, or a published Google Sheet URL
-    --from-appflowy         AppFlowy Cloud database rows (see below)
+    ingest-workitems.py                      # default input and output
+    ingest-workitems.py --dry-run
+    ingest-workitems.py --from-xlsx FILE --out DIR
 
-DONE ITEMS
-    Tickets whose status matches a "done" value are written to
-    `items/done/<ID>.md` instead of `items/<ID>.md`, and dropped from the
-    main table in WORKITEMS.md (a one-line count is kept). This is purely a
-    read-side split — the tracker (AppFlowy / sheet / HTML) is still the only
-    place status is ever set. Rerunning the script moves a ticket between
-    `items/` and `items/done/` automatically as its tracked status changes.
+Only TASK rows become work items. Epic and story rows are folded into their
+tasks, because the story row is where the user story lives.
 
-    Defaults: done, complete, completed, closed (case-insensitive).
-    Add more with --done-status, repeatable:
+Tasks with status `done` are written to `items/done/<ID>.md` and left out of
+the main table. Rerunning moves a ticket between the two as its status changes.
 
-        ./ingest-workitems.py --from-csv sheet.tsv --out .workitems \
-            --done-status shipped --done-status merged
-
-APPFLOWY — FIRST RUN
-    Credentials come from the environment, never from a file you might commit:
-
-        export APPFLOWY_URL=https://task-mgt.example.com
-        export APPFLOWY_EMAIL=you@example.com
-        export APPFLOWY_PASSWORD=...
-        # or, if you already have a JWT:
-        export APPFLOWY_TOKEN=eyJ...
-
-    Then discover, in this order:
-
-        ./ingest-workitems.py --from-appflowy --list-databases
-        ./ingest-workitems.py --from-appflowy --database <id> --list-fields
-        ./ingest-workitems.py --from-appflowy --database <id> --sample-row
-
-    `--list-fields` prints your actual column names. Put them in a config file
-    (suggested: .workitems/appflowy.json) so you don't retype them:
-
-        {
-          "url": "https://task-mgt.example.com",
-          "workspace": "43c08af4-...",
-          "database": "4070083a-...",
-          "field_map": {
-            "id": "Ticket",
-            "title": "Name",
-            "description": "Description",
-            "dod": "Definition of Done",
-            "priority": "Priority",
-            "points": "Story Points",
-            "deps": "Blocked by",
-            "owner": "Assignee",
-            "status": "Status"
-          }
-        }
-
-    Only `id` and `title` are required. Anything unmapped is left blank rather
-    than guessed at.
-
-        ./ingest-workitems.py --from-appflowy \
-            --config .workitems/appflowy.json \
-            --out .workitems
-
-OUTPUT (identical for every source)
-    <out>/WORKITEMS.md           compact index — what the planner and /tickets read
+OUTPUT
+    <out>/WORKITEMS.md           compact index — what the planner reads
     <out>/items/<ID>.md          full detail per active item — read on demand
     <out>/items/done/<ID>.md     full detail per done item — read on demand
-    <out>/TRACKING.md            "Tracking: yes" + sources, counts, last ingest date
-                                 (`/init` creates it as "Tracking: none" in repos
-                                 with no tracker; the first successful run here
-                                 flips it, so the answer to "are tickets tracked
-                                 in this repo?" is always one file)
+    <out>/TRACKING.md            "Tracking: yes" + source, counts, last ingest date
+
+Exit codes: 0 written, 1 no tasks, 2 bad input, 3 refused a large removal.
 """
 
 import argparse
 import hashlib
-import html as htmllib
 import json
-import os
 import re
 import sys
-import urllib.error
-import urllib.parse
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-# Identifier scheme: [Prefix]-S[num]-T[num] or [Prefix]-T[num] by default.
-# Matches both E-series (E1-S1-T1) and A-series (A1-S1-T1, A1-T1), or any letter prefix.
-DEFAULT_ID_PATTERN = r"\b([A-Za-z]+\d*-(?:S\d+-)?T\d+)\b"
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # for `python3 -I`
 
-# Status values (case-insensitive) treated as "done" for the items/done/
-# split. Extend per-run with --done-status; this is read-side sorting only —
-# it never writes a status back to the tracker.
-DEFAULT_DONE_STATUSES = {"done", "complete", "completed", "closed"}
+import tracker  # noqa: E402
+from xlsx_lite import XlsxError  # noqa: E402
+
+# Matches the dependency ids inside a free-text Deps cell.
+ID_PATTERN = re.compile(r"\b([A-Za-z]+\d*-(?:S\d+-)?T\d+)\b")
+
+DONE_STATUSES = {"done"}
 
 CANONICAL_FIELDS = [
     "id", "title", "description", "dod",
@@ -107,6 +50,7 @@ CANONICAL_FIELDS = [
     # A task's parent story usually carries the "as a X, I want Y so that Z"
     # that the task itself lacks — that is the intent the planner needs.
     "story", "story_title", "user_story", "epic_title",
+    "sprint",
 ]
 
 
@@ -115,11 +59,6 @@ CANONICAL_FIELDS = [
 def natural_sort_key(s: str):
     """Sort alphanumeric strings naturally (e.g. E1-S1-T2 before E1-S1-T10)."""
     return [int(text) if text.isdigit() else text.lower() for text in re.split(r"(\d+)", str(s))]
-
-
-def strip_tags(fragment: str) -> str:
-    text = re.sub(r"<[^>]+>", " ", fragment)
-    return re.sub(r"\s+", " ", htmllib.unescape(text)).strip()
 
 
 def split_dod(body: str):
@@ -179,12 +118,12 @@ def write_index(items, out_dir: Path, source_name: str, source_hash: str,
         "```",
         "",
         "> Generated by `scripts/ingest-workitems.py`. Do not edit by hand —",
-        "> regenerate from the source, or the hash stops meaning anything.",
+        "> regenerate from the tracker, or the hash stops meaning anything.",
         ">",
         "> **Status is set on the tracker, never here.** Done items are",
         "> sorted into `items/done/` for a shorter list below, but that sort",
-        "> is read-side only — mark a ticket done in AppFlowy / the sheet /",
-        "> the HTML source, then rerun this script. It moves automatically.",
+        "> is read-side only — mark a ticket done in the tracker workbook",
+        "> (`tracker.py set <ID> --status done`). It moves automatically.",
         ">",
         "> **SP is effort, not risk.** Story points say how much work an item",
         "> is. They say nothing about blast radius. A 2-point change to a path",
@@ -197,13 +136,8 @@ def write_index(items, out_dir: Path, source_name: str, source_hash: str,
         "",
     ]
 
-    has_status = any(i.get("status") for i in active)
-    if has_status:
-        lines += ["| ID | Title | Status | P | SP | Deps | Owner |",
-                  "|---|---|---|---|---|---|---|"]
-    else:
-        lines += ["| ID | Title | P | SP | Deps | Owner |",
-                  "|---|---|---|---|---|---|"]
+    lines += ["| ID | Title | Status | Sprint | P | SP | Deps | Owner |",
+              "|---|---|---|---|---|---|---|---|"]
 
     for it in sorted(active, key=lambda x: natural_sort_key(x["id"])):
         title = it["title"].replace("|", "\\|")
@@ -211,9 +145,8 @@ def write_index(items, out_dir: Path, source_name: str, source_hash: str,
             title = title[:77] + "..."
         deps = ", ".join(it["deps"]) if it["deps"] else "—"
         owner = (it["owner"] or "—").replace("|", "\\|")
-        cells = [f"`{it['id']}`", title]
-        if has_status:
-            cells.append(it.get("status") or "—")
+        cells = [f"`{it['id']}`", title, it.get("status") or "—",
+                 it.get("sprint") or "—"]
         cells += [str(it["priority"]), str(it["points"]), deps, owner]
         lines.append("| " + " | ".join(cells) + " |")
 
@@ -295,10 +228,11 @@ def write_items(items, out_dir: Path, source_name: str, done_statuses: set):
             f"Ticket:    {it['id']}",
             f"Epic:      {it.get('epic') or '—'}",
             f"Status:    {it.get('status') or '—'}",
+            f"Sprint:    {it.get('sprint') or '—'}",
             f"Priority:  {it['priority']}",
             f"Points:    {it['points']}",
             f"Owner:     {it['owner'] or '—'}",
-            f"Source:    {', '.join(it.get('_sources') or [source_name])}",
+            f"Source:    {source_name}",
             "```",
             "",
             f"## {it['title']}",
@@ -362,533 +296,65 @@ def write_items(items, out_dir: Path, source_name: str, done_statuses: set):
               file=sys.stderr)
 
 
-# ------------------------------------------------------------ html source ---
+# ---------------------------------------------------------- tracker input ---
 
-def parse_html(path: Path, id_re: re.Pattern):
-    raw = path.read_text(encoding="utf-8", errors="replace")
-    items, seen = [], set()
+def parse_xlsx(path: Path):
+    """Work items from the tracker's Tasks sheet, with parents folded in."""
+    _, (_, _, _, records) = tracker.load(path)
+    rows = [r for _, r in records]
+    by_id = {r["id"]: r for r in rows}
 
-    for table in re.findall(r"<table.*?</table>", raw, flags=re.S):
-        rows = re.findall(r"<tr[^>]*>(.*?)</tr>", table, flags=re.S)
-        if not rows:
-            continue
-        header = [strip_tags(c).lower()
-                  for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", rows[0], flags=re.S)]
-        if "id" not in header or "task" not in header:
-            continue
-
-        def col(*names):
-            for n in names:
-                if n in header:
-                    return header.index(n)
-            return None
-
-        idx = {
-            "id": col("id"), "task": col("task"),
-            "priority": col("p", "priority"), "points": col("sp", "points"),
-            "deps": col("deps", "dependencies"), "owner": col("owner", "owners"),
-            "status": col("status"),
-        }
-
-        for row in rows[1:]:
-            cells = [strip_tags(c)
-                     for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, flags=re.S)]
-            if idx["id"] is None or idx["id"] >= len(cells):
-                continue
-            item_id = cells[idx["id"]].strip()
-            if not id_re.fullmatch(item_id) or item_id in seen:
-                continue
-            seen.add(item_id)
-
-            def get(key):
-                i = idx[key]
-                return cells[i].strip() if i is not None and i < len(cells) else ""
-
-            items.append(make_item({
-                "id": item_id,
-                "description": get("task"),
-                "priority": get("priority"),
-                "points": get("points"),
-                "deps": get("deps"),
-                "owner": get("owner"),
-                "status": get("status"),
-            }, id_re))
-
-    return items
-
-
-# ------------------------------------------------- csv / sheet / tsv source ---
-
-def _load_delimited(src: str):
-    """Read a CSV/TSV from a path or an http(s) URL into rows of dicts."""
-    import csv
-    import io
-
-    if src.startswith(("http://", "https://")):
-        req = urllib.request.Request(
-            src,
-            headers={
-                "Accept": "text/csv,text/plain;q=0.9,*/*;q=0.8",
-                "User-Agent": "Mozilla/5.0 (compatible; ingest-workitems/1.0)",
-            },
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=30) as r:
-                text = r.read().decode("utf-8", errors="replace")
-        except urllib.error.URLError as e:
-            raise RuntimeError(f"cannot fetch {src}: {e}") from None
-        if text.lstrip()[:15].lower().startswith("<!doctype") or "<html" in text[:400].lower():
-            raise RuntimeError(
-                "got HTML, not CSV — the sheet is not publicly readable.\n"
-                "  File > Share > Publish to web, or download it and pass the path.")
-    else:
-        text = Path(src).read_text(encoding="utf-8", errors="replace")
-
-    text = text.lstrip("\ufeff")  # strip UTF-8 BOM if present
-    sample = text[:4096]
-    delim = "\t" if sample.count("\t") > sample.count(",") else ","
-    return list(csv.DictReader(io.StringIO(text), delimiter=delim))
-
-
-def parse_csv(src: str, id_re: re.Pattern, id_column: str = ""):
-    """
-    Parse a flat table that may encode hierarchy in a `Level` or `M` column
-    (EPIC / STORY / TASK), as exported from Google Sheets.
-
-    Only TASK-level rows become work items — those are the buildable unit.
-    Epic and story rows are kept as context and folded into their children,
-    because the story row is where the user story lives and the task rows
-    are usually just a title.
-    """
-    rows = _load_delimited(src)
-    if not rows:
-        return []
-
-    # Tolerant header lookup: strip, lowercase, ignore punctuation.
-    def norm(s):
-        return re.sub(r"[^a-z0-9]+", "", (s or "").lower())
-
-    headers = {norm(k): k for k in rows[0].keys() if k}
-
-    def col(row, *names, default=""):
-        for n in names:
-            key = headers.get(norm(n))
-            if key is not None:
-                val = (row.get(key) or "").strip()
-                if val:
-                    return val
-        return default
-
-    # Supports "Level", "M" (Model/Milestone column), or "Type"
-    has_level = any(k in headers for k in ("level", "m", "type"))
     items = []
-    epics, stories = {}, {}
-    cur_epic = cur_story = ""
-
-    for row in rows:
-        row_id = col(row, id_column, "id", "taskid", "key", "ticket", "workitemid") if id_column \
-            else col(row, "id", "taskid", "key", "ticket", "workitemid")
-        if not row_id:
-            for value in row.values():
-                found = id_re.search(str(value or ""))
-                if found:
-                    row_id = found.group(0)
-                    break
-        if not row_id:
+    for r in rows:
+        if r["level"] != "TASK":
             continue
-
-        level = col(row, "level", "m", "type").upper() if has_level else ""
-        title = col(row, "titledescription", "title", "task", "name", "summary", "description")
-        narrative = col(row, "userstory", "story", "notes", "detail")
-
-        if not level:  # infer from the id shape and regex match
-            if id_re.search(row_id):
-                level = "TASK"
-            else:
-                depth = row_id.count("-")
-                level = ("EPIC", "STORY", "TASK")[min(depth, 2)]
-
-        if level == "EPIC":
-            cur_epic, cur_story = row_id, ""
-            epics[row_id] = {"title": title, "narrative": narrative}
-            continue
-        if level == "STORY":
-            cur_story = row_id
-            stories[row_id] = {
-                "title": title,
-                "narrative": narrative,
-                "owner": col(row, "owner", "assignee", "assigned"),
-                "epic": cur_epic,
-            }
-            continue
-        if level not in ("TASK", "SUBTASK"):
-            continue
-
-        if not id_re.search(row_id):
-            continue
-
-        # Prefer the row's own parent id over positional state where derivable.
-        parent_story = cur_story
-        m = re.match(r"(.+)-[A-Za-z]+\d+$", row_id)
-        if m:
-            prefix = m.group(1)
-            if prefix in stories:
-                parent_story = prefix
-            elif prefix in epics:
-                cur_epic = prefix
-
-        story = stories.get(parent_story, {})
-        epic_id = story.get("epic", cur_epic)
-
+        parent = by_id.get(tracker.parent_of(r["id"]), {})
+        story = parent if parent.get("level") == "STORY" else {}
+        epic_id = r["id"].split("-")[0]
         items.append(make_item({
-            "id": id_re.search(row_id).group(0),
-            "title": title,
-            "description": col(row, "description", "detail", "notes"),
-            "dod": col(row, "dod", "definitionofdone", "acceptancecriteria"),
-            "priority": col(row, "p", "priority"),
-            "points": col(row, "sp", "points", "storypoints", "estimate"),
-            "deps": col(row, "deps", "dependencies", "blockedby"),
-            "owner": col(row, "owner", "assignee", "assigned") or story.get("owner", ""),
-            "status": col(row, "status", "state"),
+            "id": r["id"],
+            "title": r.get("title", ""),
+            "description": r.get("description", ""),
+            "dod": r.get("dod", ""),
+            "priority": r.get("priority", ""),
+            "deps": r.get("deps", ""),
+            "status": r.get("status", ""),
+            "sprint": r.get("sprint", ""),
             "epic": epic_id,
-            "story": parent_story,
+            "story": story.get("id", ""),
             "story_title": story.get("title", ""),
-            "user_story": story.get("narrative", ""),
-            "epic_title": epics.get(epic_id, {}).get("title", ""),
-        }, id_re))
-
-    return items
-
-
-# ----------------------------------------------------------------- merge ---
-
-def merge_items(sources, id_re: re.Pattern):
-    """
-    Combine several sources into one item set, keyed by ID.
-
-    Precedence is source order: the first source to supply a non-empty value
-    for a field wins. So put your richest content source first and overlay
-    live status from the tracker after it. Provenance is recorded per item so
-    a surprising value can be traced back to where it came from.
-    """
-    merged = {}
-    for label, items in sources:
-        for it in items:
-            tgt = merged.setdefault(it["id"], {"_sources": []})
-            for field, value in it.items():
-                if field.startswith("_"):
-                    continue
-                empty = value in ("", "—", [], None)
-                if not empty and tgt.get(field) in (None, "", "—", []):
-                    tgt[field] = value
-            if label not in tgt["_sources"]:
-                tgt["_sources"].append(label)
-
-    out = []
-    for item_id, data in merged.items():
-        data["id"] = item_id
-        srcs = data.pop("_sources")
-        item = make_item(data, id_re)
-        item["_sources"] = srcs
-        out.append(item)
-    return out
-
-
-# -------------------------------------------------------- appflowy source ---
-
-class AppFlowyError(RuntimeError):
-    pass
-
-
-class AppFlowy:
-    def __init__(self, base_url: str, token: str = "", timeout: int = 30):
-        self.base = base_url.rstrip("/")
-        self.token = token
-        self.timeout = timeout
-
-    def _request(self, method, path, params=None, body=None, auth=True):
-        url = self.base + path
-        if params:
-            url += "?" + urllib.parse.urlencode(params)
-        data = json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request(url, data=data, method=method)
-        req.add_header("Accept", "application/json")
-        if data:
-            req.add_header("Content-Type", "application/json")
-        if auth and self.token:
-            req.add_header("Authorization", f"Bearer {self.token}")
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:
-                return json.loads(r.read().decode() or "{}")
-        except urllib.error.HTTPError as e:
-            detail = e.read().decode(errors="replace")[:400]
-            raise AppFlowyError(f"HTTP {e.code} on {method} {path}\n  {detail}") from None
-        except urllib.error.URLError as e:
-            raise AppFlowyError(f"cannot reach {self.base}: {e.reason}") from None
-
-    def login(self, email, password):
-        resp = self._request("POST", "/gotrue/token",
-                             params={"grant_type": "password"},
-                             body={"email": email, "password": password},
-                             auth=False)
-        token = resp.get("access_token")
-        if not token:
-            raise AppFlowyError(f"no access_token in response: {list(resp)}")
-        self.token = token
-        return token
-
-    @staticmethod
-    def _payload(resp):
-        if isinstance(resp, dict):
-            for key in ("data", "items", "result"):
-                if key in resp:
-                    return resp[key]
-        return resp
-
-    def workspaces(self):
-        return self._payload(self._request("GET", "/api/workspace"))
-
-    def databases(self, ws):
-        return self._payload(self._request("GET", f"/api/workspace/{ws}/database"))
-
-    def fields(self, ws, db):
-        return self._payload(
-            self._request("GET", f"/api/workspace/{ws}/database/{db}/fields"))
-
-    def row_ids(self, ws, db):
-        return self._payload(
-            self._request("GET", f"/api/workspace/{ws}/database/{db}/row"))
-
-    def row_details(self, ws, db, ids):
-        out = []
-        for i in range(0, len(ids), 50):
-            resp = self._request("GET", f"/api/workspace/{ws}/database/{db}/row/detail",
-                                 params={"ids": ",".join(ids[i:i + 50])})
-            payload = self._payload(resp)
-            out.extend(payload if isinstance(payload, list) else [payload])
-        return out
-
-
-def _extract_id(obj):
-    if isinstance(obj, dict):
-        for k in ("id", "row_id", "database_id", "view_id", "object_id", "uuid"):
-            if isinstance(obj.get(k), str):
-                return obj[k]
-        return ""
-    return obj if isinstance(obj, str) else ""
-
-
-def _text_of(v):
-    if v is None:
-        return ""
-    if isinstance(v, (str, int, float)):
-        return str(v)
-    if isinstance(v, list):
-        return ", ".join(_text_of(x) for x in v if x is not None)
-    if isinstance(v, dict):
-        for k in ("value", "text", "content", "name", "title", "data"):
-            if k in v:
-                return _text_of(v[k])
-        return ""
-    return str(v)
-
-
-def _row_cells(row: dict) -> dict:
-    container = None
-    for key in ("cells", "fields", "data"):
-        if isinstance(row.get(key), (dict, list)):
-            container = row[key]
-            break
-    if container is None:
-        container = row
-
-    cells = {}
-    if isinstance(container, dict):
-        for name, val in container.items():
-            cells[str(name)] = _text_of(val)
-    elif isinstance(container, list):
-        for entry in container:
-            if not isinstance(entry, dict):
-                continue
-            name = entry.get("name") or entry.get("field_name") or entry.get("field_id")
-            if name:
-                cells[str(name)] = _text_of(
-                    entry.get("value", entry.get("text", entry.get("data"))))
-    return cells
-
-
-def parse_appflowy(cfg: dict, args, id_re: re.Pattern):
-    base = cfg.get("url") or os.environ.get("APPFLOWY_URL", "")
-    if not base:
-        raise AppFlowyError("no AppFlowy URL (set APPFLOWY_URL or put 'url' in config)")
-
-    client = AppFlowy(base, os.environ.get("APPFLOWY_TOKEN", ""))
-    if not client.token:
-        email = os.environ.get("APPFLOWY_EMAIL", "")
-        password = os.environ.get("APPFLOWY_PASSWORD", "")
-        if not (email and password):
-            raise AppFlowyError("no credentials — set APPFLOWY_TOKEN, "
-                                "or APPFLOWY_EMAIL + APPFLOWY_PASSWORD")
-        client.login(email, password)
-        print("authenticated", file=sys.stderr)
-
-    ws = args.workspace or cfg.get("workspace") or os.environ.get("APPFLOWY_WORKSPACE", "")
-    if not ws:
-        print(json.dumps(client.workspaces(), indent=2)[:3000])
-        raise AppFlowyError("no workspace given — pick one above, pass --workspace")
-
-    if args.list_databases:
-        print(json.dumps(client.databases(ws), indent=2)[:6000])
-        print("\nPick the database whose views include the id from your AppFlowy "
-              "URL, then rerun with --database <database_id> --list-fields",
-              file=sys.stderr)
-        return None
-
-    db = args.database or cfg.get("database", "")
-    if not db:
-        raise AppFlowyError("no database given — run --list-databases first")
-
-    if args.list_fields:
-        print(json.dumps(client.fields(ws, db), indent=2)[:6000])
-        print("\nCopy the column names above into your config's field_map.",
-              file=sys.stderr)
-        return None
-
-    ids = [i for i in (_extract_id(x) for x in (client.row_ids(ws, db) or [])) if i]
-    if not ids:
-        raise AppFlowyError("no row ids returned — check the database id")
-    print(f"{len(ids)} rows", file=sys.stderr)
-
-    rows = client.row_details(ws, db, ids)
-
-    if args.sample_row:
-        print(json.dumps(rows[0] if rows else {}, indent=2)[:6000])
-        print("\nFlattened to:", file=sys.stderr)
-        print(json.dumps(_row_cells(rows[0]) if rows else {}, indent=2)[:3000])
-        return None
-
-    fmap = cfg.get("field_map", {})
-    if not fmap.get("id") or not fmap.get("title"):
-        raise AppFlowyError("field_map needs at least 'id' and 'title' — run --list-fields")
-
-    items, skipped = [], 0
-    for row in rows:
-        cells = _row_cells(row)
-        raw = {}
-        for canon in CANONICAL_FIELDS:
-            col = fmap.get(canon)
-            if col:
-                raw[canon] = cells.get(col, "")
-        found = id_re.search(str(raw.get("id") or ""))
-        if not found:
-            skipped += 1
-            continue
-        raw["id"] = found.group(0)
-        items.append(make_item(raw, id_re))
-
-    if skipped:
-        print(f"skipped {skipped} rows with no id matching {id_re.pattern}",
-              file=sys.stderr)
+            "user_story": story.get("user_story", "") or r.get("user_story", ""),
+            "epic_title": by_id.get(epic_id, {}).get("title", ""),
+        }, ID_PATTERN))
     return items
 
 
 # ------------------------------------------------------------------ main ---
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--from-html", type=Path, metavar="FILE")
-    ap.add_argument("--from-csv", metavar="FILE_OR_URL",
-                    help="CSV/TSV export, or a published Google Sheet URL")
-    ap.add_argument("--from-appflowy", action="store_true")
-    ap.add_argument("--config", type=Path, help="AppFlowy config JSON")
-    ap.add_argument("--workspace", help="override workspace id")
-    ap.add_argument("--database", help="override database id")
-    ap.add_argument("--list-databases", action="store_true")
-    ap.add_argument("--list-fields", action="store_true")
-    ap.add_argument("--sample-row", action="store_true",
-                    help="dump one raw row and its flattening, then exit")
-    ap.add_argument("--id-pattern", default=DEFAULT_ID_PATTERN)
-    ap.add_argument("--id-column", default="",
-                    help="column holding the identifier, if not named ID")
-    ap.add_argument("--prefix", help="filter items by ID prefix (e.g. 'A' or 'E')")
-    ap.add_argument("--epic", help="filter items by epic ID (e.g. 'A1' or 'E1')")
-    ap.add_argument("--done-status", action="append", default=[],
-                    help="additional status value (case-insensitive) treated "
-                         "as done, sorted into items/done/. Repeatable. "
-                         "Defaults already cover: " +
-                         ", ".join(sorted(DEFAULT_DONE_STATUSES)))
-    ap.add_argument("--out", type=Path, help="e.g. <repo>/.workitems")
+    ap.add_argument("--from-xlsx", type=Path, default=tracker.TRACKER, metavar="FILE")
+    ap.add_argument("--out", type=Path, default=Path(".workitems"))
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--force-prune", action="store_true",
                     help="confirm deletion when >=40%% of existing items would "
                          "be removed in one run")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
+    done_statuses = DONE_STATUSES
 
-    id_re = re.compile(args.id_pattern)
-    done_statuses = DEFAULT_DONE_STATUSES | {
-        s.strip().lower() for s in args.done_status if s.strip()
-    }
-    discovery = args.list_databases or args.list_fields or args.sample_row
-
-    if not args.out and not discovery and not args.dry_run:
-        ap.error("--out is required unless discovering or --dry-run")
-
-    if not (args.from_html or args.from_csv or args.from_appflowy):
-        ap.error("pick at least one source: --from-html, --from-csv, --from-appflowy")
-
-    sources = []
     try:
-        if args.from_html:
-            if not args.from_html.is_file():
-                ap.error(f"not a file: {args.from_html}")
-            got = parse_html(args.from_html, id_re)
-            print(f"  {args.from_html.name}: {len(got)} items", file=sys.stderr)
-            sources.append((args.from_html.name, got))
-
-        if args.from_csv:
-            got = parse_csv(args.from_csv, id_re, args.id_column)
-            label = args.from_csv.split("/")[-1][:40] or "csv"
-            print(f"  {label}: {len(got)} items", file=sys.stderr)
-            sources.append((label, got))
-
-        if args.from_appflowy:
-            cfg = {}
-            if args.config:
-                if not args.config.is_file():
-                    ap.error(f"no config at {args.config}")
-                cfg = json.loads(args.config.read_text())
-            got = parse_appflowy(cfg, args, id_re)
-            if got is None:
-                return 0
-            label = f"AppFlowy:{(cfg.get('database') or args.database or '')[:8]}"
-            print(f"  {label}: {len(got)} items", file=sys.stderr)
-            sources.append((label, got))
-    except AppFlowyError as e:
-        print(f"error: {e}", file=sys.stderr)
-        return 2
-    except RuntimeError as e:
+        items = parse_xlsx(args.from_xlsx)
+    except (tracker.TrackerError, XlsxError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
 
-    items = merge_items(sources, id_re) if len(sources) > 1 else sources[0][1]
-    for it in items:
-        it.setdefault("_sources", [sources[0][0]])
-
-    # Optional prefix or epic filtering
-    if args.prefix:
-        pref = args.prefix.strip().upper()
-        items = [i for i in items if i["id"].upper().startswith(pref)]
-    if args.epic:
-        target_epic = args.epic.strip().upper()
-        items = [i for i in items if (i.get("epic") or "").upper() == target_epic]
-
-    source_name = " + ".join(label for label, _ in sources)
+    source_name = args.from_xlsx.name
     source_hash = hashlib.sha256(
         json.dumps(sorted(i["id"] for i in items)).encode()).hexdigest()[:12]
 
     if not items:
-        print("No work items found. Check the id pattern and the field map.",
+        print("No work items found: the Tasks sheet has no TASK rows.",
               file=sys.stderr)
         return 1
 
@@ -927,11 +393,11 @@ def main():
             print(f"    {f.stem}", file=sys.stderr)
         if len(stale) > 15:
             print(f"    ... and {len(stale) - 15} more", file=sys.stderr)
-        print("\nThat's a lot at once for one run — check whether a --from-* "
-              "flag was left off a multi-source command before assuming this "
-              "many tickets actually vanished. Nothing was written; the index "
-              "and items/ are untouched. If this removal is real, rerun with "
-              "--force-prune.", file=sys.stderr)
+        print("\nThat's a lot at once for one run — check that this is the right "
+              "tracker file before assuming this many tickets actually "
+              "vanished. Nothing was written; the index and items/ are "
+              "untouched. If this removal is real, rerun with --force-prune.",
+              file=sys.stderr)
         return 3
 
     write_index(items, args.out, source_name, source_hash, done_statuses)

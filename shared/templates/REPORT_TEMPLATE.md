@@ -8,6 +8,7 @@ Tier:      T1 | T2 | T3
 Pipeline:  <VERSION, injected by the command>
 Model:     <model that wrote this>
 Spec:      .handoff/2-spec/<stem>.spec.md
+Ticket:    <ID, ID, ...> (leave blank if none; Rule 14)
 ```
 
 > A report, not a sales pitch. What went wrong is worth more to the next

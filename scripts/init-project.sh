@@ -178,9 +178,9 @@ No task tracker is wired to this repo, so there is no `WORKITEMS.md` and the
 planner has no ticket index to read. Plans and specs are driven by the slice
 description alone.
 
-To start tracking: run `scripts/ingest-workitems.py` (see the pipeline README,
-"Work items"). It writes the index and per-ticket files here and rewrites this
-file to `Tracking: yes`, with the sources and counts.
+Tracking is optional. To start: create `.handoff/tracker/tracker.xlsx` with
+`tracker.py init` and add tasks (see the pipeline README, "Work items"). The
+first task writes the index here and rewrites this file to `Tracking: yes`.
 EOF
   fi
   say_created ".workitems/TRACKING.md (Tracking: none)"

@@ -14,7 +14,8 @@ Keep it the single source of project facts for both tools.
 | Path | What | Used by |
 |---|---|---|
 | `.handoff/` | plans, specs, reports (+ `misc/<class>/` for everything else) — the shared record | both tools |
-| `.workitems/` | ingested tickets; `TRACKING.md` says whether any exist | both tools |
+| `.handoff/tracker/` | `tracker.xlsx`, the task tracker (only if this project has one) | both tools |
+| `.workitems/` | generated from the tracker; `TRACKING.md` says whether any exist | both tools |
 | `.opencode/` | OpenCode project overrides (models, permissions) | OpenCode |
 | `.claude/` | Claude Code project settings | Claude Code |
 | `AGENTS.md` / `CLAUDE.md` | project facts / Claude's import of them | both tools |
