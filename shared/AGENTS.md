@@ -290,6 +290,43 @@ not add a second one.
 
 ---
 
+## Rule 12 — Filtered command output is not ground truth
+
+Some devices run `rtk`, which shortens shell output before the agent sees it.
+Before quoting a failure (Rule 9), or relying on something being absent from
+output (a `grep` hit, a warning, a changed file), rerun as
+`rtk bypass <cmd>`, or recover the cut text with `rtk recall <hash> --full`.
+On a device without `rtk` this rule does nothing.
+
+---
+
+## Rule 13 — Diagrams only when they answer a question
+
+In a spec or report, add a Mermaid diagram when a reader would otherwise have
+to hold several parts, branches or steps in their head at once — typically a
+designed architecture or an interaction between systems. No diagram is the
+normal case. Never add one for decoration, and never add an empty diagram
+section or a "none" placeholder.
+
+Above each diagram, write one line saying what question it answers. Pick the
+style from the question:
+
+| Reader's question | Mermaid style |
+|---|---|
+| How are the modules arranged, and what depends on what? | `flowchart` with subgraphs |
+| How do systems or processes talk, and in what order? | `sequenceDiagram` |
+| What path does the logic take, including failures? | `flowchart TD` with decision nodes |
+| What states can this be in, and what moves it between them? | `stateDiagram-v2` |
+
+- Skip it for renames, config, wiring, a straight line of steps, or anything
+  one sentence covers.
+- Mark unverified boxes and arrows ⚠ (Rule 2).
+- Keep labels short and each diagram to about 12 nodes; split anything larger.
+- In a report, draw only what was built differently from the spec, or a flow
+  the spec never drew. Otherwise point to the spec's diagram.
+
+---
+
 ## Using a project's graphify graph
 
 A project with a graphify graph (`.graphify-scopes/merged/graph.json` after a

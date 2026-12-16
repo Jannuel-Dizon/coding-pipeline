@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# install-global.sh [--opencode] [--claude]
+# install-global.sh [--opencode] [--claude] [--rtk]
+#
+# --rtk also turns on RTK (https://github.com/rtk-ai/rtk) for Claude Code only:
+# the Bash hook and ask rule in claude/settings.rtk.json. Install the binary
+# yourself first (brew install rtk). The OpenCode plugin is not installed: rtk
+# cannot read our commented opencode.jsonc, so it cannot honour its deny rules.
 #
 # Run once per device (default: both tools). Everything is a symlink into this
 # cloned repo, so updating a device afterwards is just:
@@ -18,13 +23,32 @@
 
 set -euo pipefail
 
-DO_OPENCODE=1; DO_CLAUDE=1
-case "${1:-}" in
-  --opencode) DO_CLAUDE=0 ;;
-  --claude)   DO_OPENCODE=0 ;;
-  "")         ;;
-  *) echo "usage: $0 [--opencode] [--claude]" >&2; exit 2 ;;
-esac
+usage() { echo "usage: $0 [--opencode | --claude] [--rtk]" >&2; exit 2; }
+
+DO_OPENCODE=1; DO_CLAUDE=1; DO_RTK=0; ONLY=""
+for arg in "$@"; do
+  case "$arg" in
+    --opencode) [ "$ONLY" != claude ] || usage; ONLY=opencode; DO_CLAUDE=0 ;;
+    --claude)   [ "$ONLY" != opencode ] || usage; ONLY=claude; DO_OPENCODE=0 ;;
+    --rtk)      DO_RTK=1 ;;
+    *)          usage ;;
+  esac
+done
+
+if [ "$DO_RTK" = 1 ] && [ "$DO_CLAUDE" = 0 ]; then
+  echo "--rtk supports Claude Code only for now. Nothing was changed." >&2
+  exit 2
+fi
+
+# Check before anything changes. `rtk gain` tells this rtk apart from the
+# unrelated "Rust Type Kit" binary of the same name.
+if [ "$DO_RTK" = 1 ]; then
+  if ! command -v rtk >/dev/null 2>&1 || ! rtk gain >/dev/null 2>&1; then
+    echo "--rtk needs the rtk-ai/rtk binary on PATH (brew install rtk)." >&2
+    echo "Check with: rtk gain. Nothing was changed." >&2
+    exit 1
+  fi
+fi
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
@@ -102,6 +126,10 @@ else
   echo "OPENCODE_CONFIG already set in $SHELL_RC — check it points at $OVERRIDE_FILE"
 fi
 
+if [ "$DO_RTK" = 1 ]; then
+  echo "RTK: not installed for OpenCode (see README, \"RTK\")."
+fi
+
 fi
 
 if [ "$DO_CLAUDE" = 1 ]; then
@@ -117,6 +145,10 @@ link_to "$REPO_DIR/claude/agents/Explore.md" "$CLAUDE_DIR/agents/Explore.md"
 link_to "$REPO_DIR/claude/agents/lean-checker.md" "$CLAUDE_DIR/agents/lean-checker.md"
 python3 "$REPO_DIR/scripts/merge-claude-settings.py" \
   "$CLAUDE_DIR/settings.json" "$REPO_DIR/claude/settings.pipeline.json"
+if [ "$DO_RTK" = 1 ]; then
+  python3 "$REPO_DIR/scripts/merge-claude-settings.py" \
+    "$CLAUDE_DIR/settings.json" "$REPO_DIR/claude/settings.rtk.json"
+fi
 fi
 
 echo ""

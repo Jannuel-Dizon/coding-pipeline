@@ -63,6 +63,8 @@ made about the existing code while exploring, each resolved the same way.)*
 
 ## 4. What to build
 
+<!-- Diagram only if Rule 13 calls for one; delete this comment either way. -->
+
 Exact interfaces, signatures, types, module placement. This is the layer the
 plan deliberately guessed at.
 

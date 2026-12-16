@@ -39,6 +39,14 @@ means what it says.
 "Stop" means stop and write a report with `Status: stopped`. It does not mean
 improvise something plausible.
 
+## Smallest change that meets the spec
+
+Reuse what the repo already has, then the standard library, then an installed
+dependency, before writing something new. Add no abstraction, option or file the
+spec (or, in a direct build, the request) does not call for. This never trims
+validation at trust boundaries, error handling that prevents data loss,
+security, the spec's tests, or the stage documents.
+
 ## Tests you write (Rule 9)
 
 Write tests from the spec's stated behaviour, not from what your code does.

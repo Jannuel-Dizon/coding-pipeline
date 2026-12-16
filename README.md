@@ -6,7 +6,7 @@ stop between stages. The record lives in the project, not in either tool, so
 you can run Claude Code until its weekly limit runs out, then carry on in
 OpenCode on free models from the same files.
 
-Version **2.3.1** (see `VERSION`; `CHANGELOG.md` has the migration notes).
+Version **2.4.0** (see `VERSION`; `CHANGELOG.md` has the migration notes).
 
 ## One record, two tools
 
@@ -92,6 +92,7 @@ Both setup scripts are run from the clone (`./scripts/…`) or by full path.
 | `install-global.sh` | `./scripts/install-global.sh` | Per-device setup for both tools (default) |
 | | `./scripts/install-global.sh --opencode` | OpenCode global layer only |
 | | `./scripts/install-global.sh --claude` | Claude Code global layer only |
+| | `./scripts/install-global.sh [--claude] --rtk` | Also turn on RTK for Claude Code (see "RTK") |
 | `init-project.sh` | `./scripts/init-project.sh [project-dir]` | Per-repo setup in `project-dir` (default: current directory). Creates only what is missing; never overwrites. In a git repo root, also adds the managed paths to `.git/info/exclude` (local only; `.gitignore` is untouched) |
 | | `./scripts/init-project.sh --dry-run [project-dir]` | Print what would be created or flagged; change nothing |
 | | `./scripts/init-project.sh --migrate [project-dir]` | Move a pre-2.0 layout into place (uses `git mv` for tracked paths) |
@@ -181,6 +182,39 @@ Agents commit with a message that describes only the change. No
 provider or agent name — Claude Code's default trailer is explicitly
 overridden. In either tool the rule is carried by the shared rules file; there
 is no deterministic guard, so a human reviewing the commits is the check.
+
+## RTK (optional, Claude Code only)
+
+[RTK](https://github.com/rtk-ai/rtk) shortens shell output before the agent
+reads it. It is opt-in per device:
+
+```bash
+brew install rtk
+./scripts/install-global.sh --claude --rtk   # then restart Claude Code
+```
+
+This merges `claude/settings.rtk.json`: a `Bash` hook (`rtk hook claude`) and an
+ask rule. Only shell commands are filtered, not `Read`, `Grep` or `Glob`. Use
+`rtk bypass <cmd>` for raw output, `rtk recall <hash> --full` for cut text
+(Rule 12) and `rtk gain` for savings. On macOS the local history is in
+`~/Library/Application Support/rtk/`.
+
+**Permission rules.** Claude Code matches rules against the rewritten command,
+so an ask or allow rule for `git commit *` no longer matches `rtk git commit`.
+The snippet adds `Bash(rtk git commit *)`; give every other ask rule in your
+projects the same `rtk` twin. Deny-matched commands are not rewritten, but a
+command typed with the prefix (`rtk git push`, `rtk bypass git push`) is not
+caught by a `git push *` deny rule. Add rules for those forms if that matters.
+
+**OpenCode is not supported yet.** `rtk` 1.3.0 cannot parse our commented
+`opencode.jsonc`, so it cannot honour its deny rules.
+
+**Licence.** The CLI is Apache-2.0; its bundled engine is BUSL-1.1, which allows
+free production use but not paid or hosted resale.
+
+**Removal.** Delete the `Bash` hook group and the `Bash(rtk git commit *)` rule
+from `~/.claude/settings.json`, then `brew uninstall rtk`. Uninstalling the
+binary alone leaves a hook that reports a non-blocking error on every command.
 
 ## Job directory and `/work-summary`
 
@@ -376,12 +410,13 @@ claude/                         → ~/.claude/
   skills/                       /spec /build /handoff /ask /progress /tickets /map /init
   agents/Explore.md             generated from shared/prompts/explore.md
   hooks/, settings.pipeline.json  handoff write guard and its settings entry
+  settings.rtk.json             RTK hook and ask rule, merged only with --rtk
 project/                        examples copied into each repo by /init
   opencode.jsonc.example        → .opencode/opencode.jsonc
   claude-settings.json.example  → .claude/settings.json
   AGENTS.md.example, CLAUDE.md.example
 scripts/
-  install-global.sh             per-device setup (--opencode / --claude)
+  install-global.sh             per-device setup (--opencode / --claude / --rtk)
   init-project.sh               per-project setup for both tools (idempotent; --migrate, --dry-run)
   pipeline-ctx.sh               read-only context helper the Claude skills call
   configured-model.sh           reads the configured model for an OpenCode agent

@@ -5,6 +5,24 @@ process — prompts, commands, templates) or needs a manual look at each
 project's filled `opencode.jsonc` / `AGENTS.md` (structural — new agents,
 changed defaults, changed permission shape).
 
+## 2.4.0
+
+**Safe to pull** for the rules and prompts. RTK is off until you run
+`install-global.sh --claude --rtk` on a device.
+
+- **Build prompts: smallest change that meets the spec.** All three tiers reuse
+  existing code and dependencies first and add nothing the spec does not call
+  for, without trimming validation, error handling, security or tests.
+- **Rule 12 — filtered command output is not ground truth.** Rerun with
+  `rtk bypass` before quoting a failure or relying on something being absent.
+- **Rule 13 — diagrams only when they answer a question.** Specs and reports use
+  Mermaid where architecture or system interaction needs it, with a style per
+  question. No diagram is the normal case. Projects initialised earlier keep
+  their copied templates; the rule itself applies without them.
+- **Optional RTK for Claude Code** (`--rtk`). Permission rules see the rewritten
+  command: read "RTK" in the README before using it. OpenCode is not supported
+  yet.
+
 ## 2.3.2
 
 **Safe to pull** — rules text only (both tools load `shared/AGENTS.md` by

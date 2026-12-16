@@ -71,6 +71,8 @@ The most important section. For each divergence:
 
 If nothing diverged, write "none" — do not pad it.
 
+<!-- Diagram only if Rule 13 calls for one; delete this comment either way. -->
+
 ## 4. Spec claims that turned out wrong
 
 Specifically the ⚠ items and signatures the spec asserted.
